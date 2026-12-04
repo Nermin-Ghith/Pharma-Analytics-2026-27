@@ -1,0 +1,20 @@
+# Downloaded data (re-created by rendering the report)
+data/
+
+# Quarto / R outputs and session files
+*_files/
+*.html
+.quarto/
+.Rhistory
+.RData
+.Rproj.user/
+
+# Superseded draft (use medication_analytics_portfolio_v2.qmd)
+medication_analytics_portfolio.qmd
+
+# OS / sync clutter
+.DS_Store
+Thumbs.db
+desktop.ini
+.dropbox
+.dropbox.attr

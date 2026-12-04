@@ -1,0 +1,488 @@
+---
+title: "Medication Analytics Portfolio"
+subtitle: "Real-world evidence, pharmacovigilance, market analytics and population drug use — built on open data"
+author: "Nermin"
+date: today
+format:
+  html:
+    toc: true
+    toc-depth: 2
+    code-fold: true
+    code-tools: true
+    embed-resources: true
+    theme: cosmo
+    fig-width: 8
+    fig-height: 4.5
+execute:
+  warning: false
+  message: false
+params:
+  faers_drug: "apixaban"     # any generic name in openFDA
+  faers_top_n: 20            # reactions to test for disproportionality
+  epd_months: 12             # most recent NHS EPD months to pull
+  refresh: false             # TRUE = re-download everything
+---
+
+::: {.callout-note}
+## About this report
+Every dataset used here is **openly licensed and downloadable without an application**.
+On the first render, the data are downloaded into `data/`, and later renders read the local copies.
+If one source cannot be reached, that section is skipped and the others still render.
+
+Openly available data only: no registry microdata (e.g. DST/Sundhedsdatastyrelsen) is used.
+:::
+
+# Setup
+
+```{r setup}
+pkgs <- c("jsonlite", "R.utils", "data.table", "dplyr", "tidyr", "ggplot2",
+          "scales", "haven", "survey", "knitr")
+miss <- setdiff(pkgs, rownames(installed.packages()))
+if (length(miss)) install.packages(miss, repos = "https://cloud.r-project.org")
+invisible(lapply(pkgs, library, character.only = TRUE))
+
+theme_set(theme_minimal(base_size = 12))
+data_dir <- "data"
+dir.create(data_dir, showWarnings = FALSE)
+
+options(timeout = 600)   # large files on slow connections
+
+# Base URLs (overridable with options() for offline testing)
+fda_base    <- getOption("portfolio.fda_base",    "https://api.fda.gov")
+ckan_base   <- getOption("portfolio.ckan_base",   "https://opendata.nhsbsa.net")
+mimic_root  <- getOption("portfolio.mimic_base",  "https://physionet.org")
+nhanes_root <- getOption("portfolio.nhanes_base", "https://wwwn.cdc.gov")
+
+# Download a file only once (unless params$refresh = TRUE), with retries
+dl_once <- function(url, dest, tries = 3) {
+  if (file.exists(dest) && !isTRUE(params$refresh)) return(dest)
+  dir.create(dirname(dest), recursive = TRUE, showWarnings = FALSE)
+  for (i in seq_len(tries)) {
+    ok <- tryCatch(utils::download.file(url, dest, mode = "wb", quiet = TRUE) == 0,
+                   error = function(e) FALSE)
+    if (ok) return(dest)
+    Sys.sleep(2 * i)
+  }
+  unlink(dest)
+  stop("download failed: ", url)
+}
+
+# GET a JSON API; query values are URL-encoded. Returns NULL on HTTP 404.
+get_json <- function(base, query = list(), tries = 3) {
+  query <- query[!vapply(query, function(x) is.null(x) || is.na(x), logical(1))]
+  qs <- paste(names(query),
+              vapply(as.character(query), utils::URLencode, "", reserved = TRUE),
+              sep = "=", collapse = "&")
+  u <- if (nzchar(qs)) paste0(base, "?", qs) else base
+  for (i in seq_len(tries)) {
+    msgs <- character()                # base R reports the HTTP status as a warning
+    out <- tryCatch(
+      withCallingHandlers(jsonlite::fromJSON(u), warning = function(w) {
+        msgs <<- c(msgs, conditionMessage(w)); invokeRestart("muffleWarning") }),
+      error = function(e) e)
+    if (!inherits(out, "error")) return(out)
+    if (any(grepl("404", c(msgs, conditionMessage(out))))) return(NULL)
+    Sys.sleep(2 * i)
+  }
+  stop(conditionMessage(out))
+}
+
+# Return TRUE/FALSE, so an unreachable source does not stop the render
+try_step <- function(expr, label) {
+  ok <- tryCatch({ force(expr); TRUE },
+                 error = function(e) {
+                   cat("\n**", label, " skipped:** ", conditionMessage(e), "\n", sep = ""); FALSE })
+  ok
+}
+```
+
+# 1. Real-world evidence: antibiotic use in hospital (MIMIC-IV demo)
+
+**Source:** MIMIC-IV Clinical Database Demo v2.2 (PhysioNet, 100 patients, ODbL licence).
+**Demonstrates:** EHR data wrangling, exposure definitions, stewardship metrics (days of therapy, DOT).
+
+```{r mimic-download}
+mimic_base <- paste0(mimic_root, "/files/mimic-iv-demo/2.2/hosp/")
+mimic_tables <- c("admissions", "patients", "prescriptions", "microbiologyevents")
+
+ok_mimic <- try_step({
+  for (t in mimic_tables) {
+    dl_once(paste0(mimic_base, t, ".csv.gz"),
+            file.path(data_dir, "mimic", paste0(t, ".csv.gz")))
+  }
+  rd <- function(t) fread(file.path(data_dir, "mimic", paste0(t, ".csv.gz")))
+  adm   <- rd("admissions")
+  rx    <- rd("prescriptions")
+  micro <- rd("microbiologyevents")
+}, "MIMIC-IV demo")
+```
+
+```{r mimic-abx}
+#| eval: !expr ok_mimic
+abx <- c("amoxicillin", "ampicillin", "piperacillin", "nafcillin", "oxacillin",
+         "penicillin", "cefazolin", "ceftriaxone", "cefepime", "ceftazidime",
+         "cefpodoxime", "cephalexin", "cefuroxime", "cefoxitin", "meropenem",
+         "ertapenem", "imipenem", "aztreonam", "vancomycin", "linezolid",
+         "daptomycin", "ciprofloxacin", "levofloxacin", "moxifloxacin",
+         "azithromycin", "clarithromycin", "erythromycin", "doxycycline",
+         "minocycline", "tigecycline", "gentamicin", "tobramycin", "amikacin",
+         "sulfamethoxazole", "nitrofurantoin", "metronidazole", "clindamycin",
+         "rifampin", "fosfomycin")
+# MIMIC writes co-trimoxazole as "Sulfameth/Trimethoprim"
+abx[abx == "sulfamethoxazole"] <- "sulfameth"
+abx_regex <- paste(abx, collapse = "|")
+
+# Systemic routes only (exclude topical, ophthalmic, inhaled)
+abx_rx <- rx[grepl(abx_regex, tolower(drug)) &
+             grepl("^(IV|PO|NG|IM|ORAL|G TUBE)", toupper(route))]
+abx_rx[, agent := regmatches(tolower(drug), regexpr(abx_regex, tolower(drug)))]
+abx_rx[agent == "sulfameth", agent := "trimethoprim-sulfamethoxazole"]
+abx_rx <- abx_rx[!is.na(starttime) & !is.na(stoptime) & stoptime >= starttime]
+
+# Days of therapy: one count per patient-agent-calendar day
+# (vectorised: expand each order to one row per calendar day it covers)
+d0 <- as.IDate(abx_rx$starttime)
+nd <- as.integer(as.IDate(abx_rx$stoptime) - d0) + 1L
+dot <- abx_rx[rep(seq_len(.N), nd), .(subject_id, hadm_id, agent)]
+dot[, day := rep(d0, nd) + (sequence(nd) - 1L)]
+# Count only days inside the admission (some orders run past discharge)
+win <- adm[, .(hadm_id, a0 = as.IDate(admittime), a1 = as.IDate(dischtime))]
+dot <- unique(dot)[win, on = "hadm_id", nomatch = NULL][day >= a0 & day <= a1,
+                                                       .(subject_id, hadm_id, agent, day)]
+
+pt_days <- adm[, sum(as.numeric(difftime(dischtime, admittime, units = "days")),
+                     na.rm = TRUE)]
+
+kable(data.frame(
+  Metric = c("Admissions", "Patient-days", "Admissions with systemic antibiotic",
+             "Antibiotic DOT", "DOT per 1,000 patient-days"),
+  Value  = c(nrow(adm), round(pt_days),
+             uniqueN(abx_rx$hadm_id), nrow(dot),
+             round(1000 * nrow(dot) / pt_days, 1))
+))
+```
+
+```{r mimic-plot}
+#| eval: !expr ok_mimic
+#| fig-cap: "Days of therapy by agent (MIMIC-IV demo)"
+dot[, .N, by = agent][order(-N)] |>
+  head(15) |>
+  ggplot(aes(reorder(agent, N), N)) +
+  geom_col(fill = "#2C7FB8") +
+  coord_flip() +
+  labs(x = NULL, y = "Days of therapy")
+```
+
+```{r mimic-micro}
+#| eval: !expr ok_mimic
+#| fig-cap: "Most frequent organisms in positive cultures"
+non_org <- "CANCELLED|MIXED|NO GROWTH|CONTAMINATED|TEST NOT PERFORMED"
+micro[!is.na(org_name) & org_name != "" & !grepl(non_org, org_name),
+      .(isolates = .N), by = org_name][
+  order(-isolates)] |>
+  head(15) |>
+  ggplot(aes(reorder(org_name, isolates), isolates)) +
+  geom_col(fill = "#41AB5D") +
+  coord_flip() +
+  labs(x = NULL, y = "Isolates")
+```
+
+# 2. Pharmacovigilance: signal detection in FAERS (openFDA)
+
+**Source:** FDA Adverse Event Reporting System via the openFDA API (public domain).
+**Demonstrates:** disproportionality analysis (PRR, ROR with 95% CI, Evans criteria), the core method of spontaneous-report signal detection.
+
+::: {.callout-tip}
+An API key is optional. Without one, the limit is 1,000 requests a day.
+Store a free key as `OPENFDA_API_KEY` in `.Renviron` to raise the limit.
+:::
+
+```{r faers-helpers}
+fda_count <- function(search = NULL, count = NULL, limit = 100) {
+  Sys.sleep(0.3)                       # stay well under 240 requests/minute
+  key <- Sys.getenv("OPENFDA_API_KEY")
+  js <- get_json(paste0(fda_base, "/drug/event.json"),
+                 list(api_key = if (nzchar(key)) key else NULL,
+                      search = search, count = count,
+                      limit = if (is.null(count)) 1 else limit))
+  if (is.null(js)) return(if (is.null(count)) 0 else data.frame())   # no matches
+  if (is.null(count)) js$meta$results$total else js$results
+}
+
+drug_q <- sprintf('patient.drug.openfda.generic_name:"%s"', params$faers_drug)
+```
+
+```{r faers-download}
+ok_faers <- try_step({
+  N_all   <- fda_count()                       # all reports in FAERS
+  N_drug  <- fda_count(search = drug_q)        # reports mentioning the drug
+  top_rx  <- fda_count(search = drug_q,
+                       count = "patient.reaction.reactionmeddrapt.exact",
+                       limit = params$faers_top_n)
+  # Total reports for each reaction (all drugs)
+  top_rx$N_reac <- vapply(top_rx$term, function(t)
+    fda_count(search = sprintf('patient.reaction.reactionmeddrapt.exact:"%s"', t)),
+    numeric(1))
+  trend <- fda_count(search = drug_q, count = "receivedate", limit = 1000)
+}, "openFDA")
+```
+
+```{r faers-disproportionality}
+#| eval: !expr ok_faers
+sig <- top_rx |>
+  transmute(reaction = term,
+            a = count,                    # drug & reaction
+            b = N_drug - a,               # drug & other reactions
+            c = N_reac - a,               # other drugs & reaction
+            d = N_all - a - b - c)        # other drugs & other reactions
+
+# A reaction total below its drug count means that lookup failed (e.g. special
+# characters in the MedDRA term); drop it instead of reporting impossible values
+bad <- sig$reaction[sig$c < 0 | sig$b <= 0]
+if (length(bad)) message("Dropped (failed total lookup): ", paste(bad, collapse = ", "))
+
+sig <- sig |>
+  filter(c >= 0, b > 0) |>
+  mutate(PRR    = (a / (a + b)) / (c / (c + d)),
+         ROR    = (a * d) / (b * c),
+         se     = sqrt(1/a + 1/b + 1/c + 1/d),
+         ROR_lo = exp(log(ROR) - 1.96 * se),
+         ROR_hi = exp(log(ROR) + 1.96 * se),
+         chi2   = (abs(a * d - b * c) - (a + b + c + d) / 2)^2 * (a + b + c + d) /
+                  ((a + b) * (c + d) * (a + c) * (b + d)),
+         signal = PRR >= 2 & chi2 >= 4 & a >= 3) |>
+  arrange(desc(ROR))
+
+kable(sig |> select(reaction, a, PRR, ROR, ROR_lo, ROR_hi, signal),
+      digits = 2,
+      caption = sprintf("Disproportionality for %s (N = %s reports)",
+                        params$faers_drug, format(N_drug, big.mark = ",")))
+```
+
+```{r faers-forest}
+#| eval: !expr ok_faers
+#| fig-cap: "Reporting odds ratios (95% CI); filled points meet Evans criteria"
+ggplot(sig, aes(ROR, reorder(reaction, ROR))) +
+  geom_vline(xintercept = 1, linetype = 2, colour = "grey50") +
+  geom_errorbar(aes(xmin = ROR_lo, xmax = ROR_hi), width = 0.2, orientation = "y") +
+  geom_point(aes(shape = signal), size = 2.5) +
+  scale_shape_manual(values = c(`FALSE` = 1, `TRUE` = 16)) +
+  scale_x_log10() +
+  labs(x = "ROR (log scale)", y = NULL, shape = "Signal")
+```
+
+```{r faers-trend}
+#| eval: !expr ok_faers
+#| fig-cap: "Reports per year"
+trend |>
+  mutate(year = as.integer(substr(time, 1, 4))) |>
+  count(year, wt = count, name = "reports") |>
+  ggplot(aes(year, reports)) +
+  geom_line(colour = "#2C7FB8") + geom_point(colour = "#2C7FB8") +
+  scale_y_continuous(labels = comma) +
+  labs(x = NULL, y = "Reports")
+```
+
+::: {.callout-warning}
+These are spontaneous reports. A disproportionality signal is a hypothesis to investigate. It does not show that the drug causes the reaction or tell you how often the reaction occurs.
+:::
+
+<details><summary>Optional: full FAERS bulk download (tens of GB)</summary>
+
+```{r faers-bulk}
+#| eval: false
+idx   <- fromJSON(paste0(fda_base, "/download.json"))
+parts <- idx$results$drug$event$partitions          # data.frame: file, size_mb, ...
+for (f in parts$file) dl_once(f, file.path(data_dir, "faers_bulk", basename(f)))
+```
+</details>
+
+# 3. Market analytics: oral anticoagulants in English primary care (NHS EPD)
+
+**Source:** English Prescribing Dataset (NHSBSA Open Data Portal, Open Government Licence 3.0).
+**Demonstrates:** API queries with server-side SQL, market-share trends, regional variation, cost analysis.
+
+To analyse another drug class, edit `bnf_codes` (codes are BNF chemical substances).
+
+```{r epd-helpers}
+ckan <- paste0(ckan_base, "/api/3/action/")
+
+bnf_codes <- c("0208020Z0" = "Apixaban",
+               "0208020Y0" = "Rivaroxaban",
+               "0208020AA" = "Edoxaban",
+               "0208020X0" = "Dabigatran",
+               "0208020V0" = "Warfarin")
+
+epd_sql <- function(resource, sql) {
+  sql <- gsub("\\s+", " ", sql)        # one line keeps the URL short
+  get_json(paste0(ckan, "datastore_search_sql"),
+           list(resource_id = resource, sql = sql))$result$records
+}
+```
+
+```{r epd-download}
+epd_file <- file.path(data_dir, "epd_anticoagulants.rds")
+
+ok_epd <- try_step({
+  # Rebuild if missing, empty or refresh requested
+  if (!file.exists(epd_file) || isTRUE(params$refresh) || nrow(readRDS(epd_file)) == 0) {
+    res <- get_json(paste0(ckan, "package_show"),
+                    list(id = "english-prescribing-data-epd"))
+    nm <- res$result$resources$name
+    months <- sort(unique(toupper(grep("^EPD_[0-9]{6}$", nm, value = TRUE, ignore.case = TRUE))))
+    if (!length(months)) stop("no EPD_YYYYMM resources found; names seen: ",
+                              paste(head(nm, 5), collapse = ", "))
+    months <- tail(months, params$epd_months)
+
+    code_list <- paste0("'", names(bnf_codes), "'", collapse = ",")
+    epd <- rbindlist(lapply(months, function(m) {
+      as.data.table(epd_sql(m, sprintf(
+        "SELECT YEAR_MONTH, REGIONAL_OFFICE_NAME, BNF_CHEMICAL_SUBSTANCE,
+                SUM(ITEMS) AS items, SUM(NIC) AS nic
+         FROM `%s`
+         WHERE BNF_CHEMICAL_SUBSTANCE IN (%s)
+         GROUP BY YEAR_MONTH, REGIONAL_OFFICE_NAME, BNF_CHEMICAL_SUBSTANCE", m, code_list)))
+    }))
+    if (!nrow(epd)) stop("EPD queries returned no rows for ", paste(range(months), collapse = " to "))
+    saveRDS(epd, epd_file)
+  }
+  epd <- readRDS(epd_file)
+  epd[, `:=`(items = as.numeric(items), nic = as.numeric(nic),
+             drug  = bnf_codes[BNF_CHEMICAL_SUBSTANCE],
+             month = as.Date(paste0(YEAR_MONTH, "01"), "%Y%m%d"))]
+}, "NHS EPD")
+```
+
+```{r epd-share}
+#| eval: !expr ok_epd
+#| fig-cap: "Market share of oral anticoagulants (prescription items)"
+share <- epd[, .(items = sum(items)), by = .(month, drug)][
+  , share := items / sum(items), by = month]
+
+ggplot(share, aes(month, share, fill = drug)) +
+  geom_area() +
+  scale_y_continuous(labels = percent) +
+  scale_fill_brewer(palette = "Set2") +
+  labs(x = NULL, y = "Share of items", fill = NULL)
+```
+
+```{r epd-region}
+#| eval: !expr ok_epd
+#| fig-cap: "Regional variation in DOAC share, latest month"
+latest <- max(epd$month)
+epd[month == latest & !is.na(REGIONAL_OFFICE_NAME),
+    .(doac_share = sum(items[drug != "Warfarin"]) / sum(items)),
+    by = REGIONAL_OFFICE_NAME] |>
+  ggplot(aes(doac_share, reorder(REGIONAL_OFFICE_NAME, doac_share))) +
+  geom_col(fill = "#2C7FB8") +
+  scale_x_continuous(labels = percent) +
+  labs(x = "DOAC share of anticoagulant items", y = NULL,
+       subtitle = format(latest, "%B %Y"))
+```
+
+```{r epd-cost}
+#| eval: !expr ok_epd
+epd[, .(items = sum(items), nic_gbp = sum(nic)), by = drug][
+  , cost_per_item := nic_gbp / items][order(-nic_gbp)] |>
+  kable(digits = 2, format.args = list(big.mark = ","),
+        caption = sprintf("Volume and net ingredient cost, last %d months",
+                          params$epd_months))
+```
+
+# 4. Population drug use: polypharmacy in the US (NHANES 2017–March 2020)
+
+**Source:** NHANES pre-pandemic cycle (CDC/NCHS, public domain).
+**Demonstrates:** complex survey design (strata, PSUs, weights) and nationally representative prevalence estimates.
+
+```{r nhanes-download}
+nh_base <- paste0(nhanes_root, "/Nchs/Data/Nhanes/Public/2017/DataFiles/")
+
+ok_nhanes <- try_step({
+  for (f in c("P_DEMO", "P_RXQ_RX")) {
+    dl_once(paste0(nh_base, f, ".xpt"), file.path(data_dir, "nhanes", paste0(f, ".xpt")))
+  }
+  demo <- read_xpt(file.path(data_dir, "nhanes", "P_DEMO.xpt"))
+  rxq  <- read_xpt(file.path(data_dir, "nhanes", "P_RXQ_RX.xpt"))
+}, "NHANES")
+```
+
+```{r nhanes-design}
+#| eval: !expr ok_nhanes
+person <- rxq |>
+  group_by(SEQN) |>
+  summarise(use  = first(RXDUSE),                      # 1 yes, 2 no, 7/9 missing
+            n_rx = suppressWarnings(max(RXDCOUNT, na.rm = TRUE)), .groups = "drop") |>
+  mutate(n_rx = case_when(use == 2 ~ 0,
+                          use == 1 & is.finite(n_rx) ~ n_rx,
+                          TRUE ~ NA_real_)) |>
+  right_join(demo |> select(SEQN, RIDAGEYR, RIAGENDR, SDMVPSU, SDMVSTRA, WTINTPRP),
+             by = "SEQN") |>
+  mutate(poly   = as.numeric(n_rx >= 5),
+         sex    = factor(RIAGENDR, 1:2, c("Male", "Female")),
+         agegrp = cut(RIDAGEYR, c(-Inf, 17, 39, 59, 79, Inf),
+                      c("0-17", "18-39", "40-59", "60-79", "80+")))
+
+des <- svydesign(ids = ~SDMVPSU, strata = ~SDMVSTRA, weights = ~WTINTPRP,
+                 nest = TRUE, data = person)
+```
+
+```{r nhanes-poly}
+#| eval: !expr ok_nhanes
+#| fig-cap: "Weighted prevalence of polypharmacy (≥5 prescription drugs, past 30 days)"
+est <- svyby(~poly, ~agegrp + sex, des, svymean, na.rm = TRUE)
+est <- as.data.frame(est) |>
+  mutate(lo = poly - 1.96 * se, hi = poly + 1.96 * se)
+
+ggplot(est, aes(agegrp, poly, colour = sex, group = sex)) +
+  geom_pointrange(aes(ymin = lo, ymax = hi), position = position_dodge(0.4)) +
+  scale_y_continuous(labels = percent) +
+  labs(x = "Age group", y = "Prevalence", colour = NULL)
+```
+
+```{r nhanes-topdrugs}
+#| eval: !expr ok_nhanes
+top_drugs <- rxq |>
+  filter(!is.na(RXDDRUG), RXDDRUG != "", !grepl("^[0-9]+$", RXDDRUG)) |>
+  count(RXDDRUG, sort = TRUE) |>
+  slice_head(n = 15) |>
+  pull(RXDDRUG)
+
+users <- rxq |> filter(RXDDRUG %in% top_drugs) |> distinct(SEQN, RXDDRUG)
+
+prev <- lapply(top_drugs, function(d) {
+  ids <- users$SEQN[users$RXDDRUG == d]
+  des_d <- update(des, use = as.numeric(SEQN %in% ids))
+  m <- svymean(~use, des_d, na.rm = TRUE)
+  data.frame(drug = d, prev = unname(coef(m)), se = unname(SE(m)[1]))
+}) |> bind_rows()
+rownames(prev) <- NULL
+
+prev |>
+  arrange(desc(prev)) |>
+  mutate(`Weighted prevalence (95% CI)` =
+           sprintf("%.1f%% (%.1f to %.1f)", 100 * prev,
+                   100 * (prev - 1.96 * se), 100 * (prev + 1.96 * se))) |>
+  select(Drug = drug, `Weighted prevalence (95% CI)`) |>
+  kable(caption = "Most-used prescription drugs, US population")
+```
+
+# What this demonstrates
+
+| Capability | Section | Typical pharma use |
+|---|---|---|
+| EHR wrangling and exposure definitions | 1 | RWE studies, feasibility counts |
+| Stewardship metrics (DOT per 1,000 patient-days) | 1 | Anti-infective market insight |
+| Disproportionality analysis (PRR, ROR, Evans criteria) | 2 | Signal detection, PSUR/PBRER support |
+| API-driven market share and cost trends | 3 | Competitive intelligence, launch tracking |
+| Survey-weighted prevalence | 4 | Epidemiology and burden-of-disease estimates |
+
+# Reproducibility
+
+```{r session}
+#| code-fold: true
+sessionInfo()
+```
+
+**Data sources:** MIMIC-IV Clinical Database Demo v2.2 (PhysioNet, ODbL); openFDA drug/event (FDA);
+English Prescribing Dataset (NHSBSA, OGL 3.0); NHANES 2017–March 2020 (CDC/NCHS).
+Cite each source as its licence requires.
