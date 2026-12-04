@@ -4,6 +4,7 @@ data/
 # Quarto / R outputs and session files
 *_files/
 *.html
+!docs/index.html
 .quarto/
 .Rhistory
 .RData

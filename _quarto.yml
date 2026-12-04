@@ -1,0 +1,7 @@
+# Rendering this folder writes the report to docs/index.html, which GitHub Pages serves.
+# Render with:  quarto::quarto_render()   (from this folder)
+project:
+  type: default
+  output-dir: docs
+  render:
+    - medication_analytics_portfolio_v2.qmd
