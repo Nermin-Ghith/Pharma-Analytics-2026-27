@@ -1,0 +1,23 @@
+[
+  {
+    "objectID": "index.html",
+    "href": "index.html",
+    "title": "Pharma Analytics",
+    "section": "",
+    "text": "This site shows end-to-end analytics on medicines data, from raw open data to results ready for decisions. Every analysis downloads its data from public sources, and the full code is in the GitHub repository."
+  },
+  {
+    "objectID": "index.html#analyses",
+    "href": "index.html#analyses",
+    "title": "Pharma Analytics",
+    "section": "Analyses",
+    "text": "Analyses\n\n\n\nAnalysis\nMethods\nData\n\n\n\n\nMedication analytics\nAntibiotic days of therapy, disproportionality (PRR, ROR), market share, survey-weighted prevalence\nMIMIC-IV demo, FDA FAERS, NHS English Prescribing Dataset, NHANES"
+  },
+  {
+    "objectID": "index.html#principles",
+    "href": "index.html#principles",
+    "title": "Pharma Analytics",
+    "section": "Principles",
+    "text": "Principles\n\nOpen data only. No confidential patient-level or registry data is used.\nReproducible. Each page re-creates its results from the original sources.\nTransparent. The code is on each page, folded under Code."
+  }
+]

@@ -4,14 +4,14 @@ data/
 # Quarto / R outputs and session files
 *_files/
 *.html
-!docs/index.html
+!docs/**
 .quarto/
 .Rhistory
 .RData
 .Rproj.user/
 
-# Superseded draft (use medication_analytics_portfolio_v2.qmd)
-medication_analytics_portfolio.qmd
+# Superseded drafts (the report is medication-analytics.qmd)
+medication_analytics_portfolio*.qmd
 
 # OS / sync clutter
 .DS_Store
@@ -19,3 +19,8 @@ Thumbs.db
 desktop.ini
 .dropbox
 .dropbox.attr
+
+# Note: _freeze/ (stored page results) IS committed, so the site rebuilds without re-downloading
+
+/.quarto/
+**/*.quarto_ipynb

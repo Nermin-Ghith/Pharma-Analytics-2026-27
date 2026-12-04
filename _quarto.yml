@@ -1,7 +1,35 @@
-# Rendering this folder writes the report to docs/index.html, which GitHub Pages serves.
-# Render with:  quarto::quarto_render()   (from this folder)
+# Quarto website, published by GitHub Pages from docs/.
+# Render everything:  quarto::quarto_render()   (from the repository folder)
+# Add a page: create a .qmd file and add it to the navbar below.
 project:
-  type: default
+  type: website
   output-dir: docs
   render:
-    - medication_analytics_portfolio_v2.qmd
+    - "**/*.qmd"          # README.md is not part of the site
+
+execute:
+  freeze: auto            # re-run a page's code only when its .qmd changes
+
+website:
+  title: "Pharma Analytics"
+  site-url: https://nermin-ghith.github.io/Pharma-Analytics-2026-27/
+  repo-url: https://github.com/Nermin-Ghith/Pharma-Analytics-2026-27
+  navbar:
+    left:
+      - href: index.qmd
+        text: Home
+      - text: Analyses
+        menu:
+          - href: medication-analytics.qmd
+            text: "Medication analytics: RWE, drug safety, market, epidemiology"
+    right:
+      - icon: github
+        href: https://github.com/Nermin-Ghith/Pharma-Analytics-2026-27
+        aria-label: GitHub repository
+  page-footer:
+    center: "Built with R and Quarto on openly licensed data"
+
+format:
+  html:
+    theme: cosmo
+    toc: true

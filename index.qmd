@@ -1,0 +1,21 @@
+---
+title: "Pharma Analytics"
+subtitle: "Real-world evidence, drug safety, market and population analytics for medicines"
+toc: false
+---
+
+This site shows end-to-end analytics on medicines data, from raw open data to results ready for decisions.
+Every analysis downloads its data from public sources, and the full code is in the
+[GitHub repository](https://github.com/Nermin-Ghith/Pharma-Analytics-2026-27).
+
+## Analyses
+
+| Analysis | Methods | Data |
+|---|---|---|
+| [Medication analytics](medication-analytics.qmd) | Antibiotic days of therapy, disproportionality (PRR, ROR), market share, survey-weighted prevalence | MIMIC-IV demo, FDA FAERS, NHS English Prescribing Dataset, NHANES |
+
+## Principles
+
+- **Open data only.** No confidential patient-level or registry data is used.
+- **Reproducible.** Each page re-creates its results from the original sources.
+- **Transparent.** The code is on each page, folded under *Code*.

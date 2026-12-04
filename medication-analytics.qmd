@@ -3,14 +3,12 @@ title: "Medication Analytics Portfolio"
 subtitle: "Real-world evidence, pharmacovigilance, market analytics and population drug use — built on open data"
 author: "Nermin"
 date: today
-output-file: index.html   # GitHub Pages entry page (written to docs/, see _quarto.yml)
 format:
   html:
     toc: true
     toc-depth: 2
     code-fold: true
     code-tools: true
-    embed-resources: true
     theme: cosmo
     fig-width: 8
     fig-height: 4.5
