@@ -6,6 +6,7 @@ project:
   output-dir: docs
   render:
     - "**/*.qmd"          # README.md is not part of the site
+    - "!medication_analytics_portfolio*.qmd"   # superseded draft, not part of the site
 
 execute:
   freeze: auto            # re-run a page's code only when its .qmd changes

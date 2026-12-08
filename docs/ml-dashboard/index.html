@@ -1,0 +1,785 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Machine Learning for Patient Medication Data – Interactive Dashboard</title>
+<meta name="description" content="Interactive dashboard on key machine-learning algorithms for patient medication data, using simulated data in the browser.">
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.js"></script>
+<style>
+:root{--bg:#060a14;--card:rgba(15,22,40,.74);--ink:#e8edf7;--muted:#9aa6ba;--line:rgba(150,170,210,.17);--accent:#3d8bff;--accent2:#a46bff;--silver:#c3cbd8;--good:#2de2e6;--soft:rgba(164,107,255,.14);--mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;font:15px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--ink);
+  background:radial-gradient(1100px 600px at 5% -10%,rgba(61,139,255,.20),transparent 60%),radial-gradient(1000px 650px at 105% 0%,rgba(164,107,255,.18),transparent 60%),var(--bg);background-attachment:fixed}
+body::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:0;background-image:linear-gradient(rgba(150,170,210,.045) 1px,transparent 1px),linear-gradient(90deg,rgba(150,170,210,.045) 1px,transparent 1px);background-size:44px 44px}
+header.hero{position:relative;height:320px;overflow:hidden;border-bottom:1px solid var(--line)}
+#heroCanvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.hero-inner{position:relative;z-index:2;height:100%;padding:24px 28px;display:flex;flex-direction:column;justify-content:space-between;background:linear-gradient(90deg,rgba(6,10,20,.92) 0%,rgba(6,10,20,.55) 48%,rgba(6,10,20,0) 75%)}
+.eyebrow{font:600 11px/1 var(--mono);letter-spacing:.22em;text-transform:uppercase;color:var(--good);display:flex;align-items:center;gap:8px}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--good);box-shadow:0 0 10px var(--good);animation:blink 1.6s infinite}
+@keyframes blink{50%{opacity:.25}}
+h1{font-size:32px;line-height:1.15;margin:10px 0 6px;max-width:620px;background:linear-gradient(90deg,#ffffff 0%,var(--silver) 45%,#c9a8ff 100%);-webkit-background-clip:text;background-clip:text;color:transparent}
+h2{font-size:20px;margin:0 0 6px}
+h2[data-mod]::before{content:attr(data-mod);display:block;font:600 11px/1 var(--mono);letter-spacing:.22em;color:var(--accent2);margin-bottom:8px;text-shadow:0 0 12px rgba(164,107,255,.6)}
+h3{font:600 12px/1.3 var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--silver);margin:0 0 10px}
+.sub{color:var(--muted);margin:0;max-width:560px}
+.legend{font:11px var(--mono);color:var(--muted);display:flex;gap:16px;flex-wrap:wrap}
+.legend i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px;vertical-align:-1px}
+.controls{display:flex;flex-wrap:wrap;gap:12px;align-items:end}
+.controls label,.tools label{display:flex;flex-direction:column;font:11px var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--muted);gap:4px}
+input,select,button{font:inherit;color:var(--ink);background:rgba(8,13,26,.9);border:1px solid var(--line);border-radius:8px;padding:6px 9px}
+input:focus,select:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px rgba(61,139,255,.25)}
+input[type=range]{padding:0;accent-color:var(--accent2);background:transparent;border:none}
+button{cursor:pointer;background:linear-gradient(135deg,var(--accent),var(--accent2));color:#fff;border:none;font-weight:600;box-shadow:0 0 18px rgba(100,110,255,.35);transition:box-shadow .2s,transform .1s}
+button:hover{box-shadow:0 0 28px rgba(140,110,255,.6)}
+button:active{transform:translateY(1px)}
+button.ghost{background:transparent;color:#bcd4ff;border:1px solid rgba(61,139,255,.6);box-shadow:none}
+nav{display:flex;flex-wrap:wrap;gap:2px;padding:6px 20px;background:rgba(6,10,20,.82);backdrop-filter:blur(10px);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:20}
+nav button{background:transparent;box-shadow:none;color:var(--muted);border-radius:0;padding:10px 12px;font:600 11.5px/1 var(--mono);letter-spacing:.1em;text-transform:uppercase;border-bottom:2px solid transparent}
+nav button:hover{color:var(--ink);box-shadow:none}
+nav button.on{color:#fff;border-image:linear-gradient(90deg,var(--accent),var(--accent2)) 1;border-bottom:2px solid;text-shadow:0 0 12px rgba(164,107,255,.8)}
+main{position:relative;z-index:1;max-width:1260px;margin:0 auto;padding:24px 22px 60px}
+section{display:none;animation:fade .35s ease}
+section.on{display:block}
+@keyframes fade{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+.grid{display:grid;gap:16px}
+.g2{grid-template-columns:repeat(auto-fit,minmax(420px,1fr))}
+.g3{grid-template-columns:repeat(auto-fit,minmax(300px,1fr))}
+.card,.kpi,details{background:var(--card);backdrop-filter:blur(10px);border:1px solid var(--line);border-radius:14px;position:relative}
+.card{padding:16px}
+.card::before,.kpi::before{content:"";position:absolute;left:16px;right:16px;top:-1px;height:1px;background:linear-gradient(90deg,transparent,var(--silver),transparent);opacity:.7}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-bottom:16px}
+.kpi{padding:14px 16px;overflow:hidden}
+.kpi::after{content:"";position:absolute;left:0;top:12px;bottom:12px;width:3px;border-radius:3px;background:var(--accent2);box-shadow:0 0 12px var(--accent2)}
+.kpi:nth-child(odd)::after{background:var(--accent);box-shadow:0 0 12px var(--accent)}
+.kpi .v{font:600 26px/1.2 var(--mono);color:#fff;text-shadow:0 0 16px rgba(164,107,255,.55)}
+.kpi:nth-child(odd) .v{text-shadow:0 0 16px rgba(61,139,255,.6)}
+.kpi .l{font-size:12px;color:var(--muted)}
+.chartbox{position:relative;height:300px}
+.chartbox.tall{height:360px}
+.lead{margin:0 0 16px;color:var(--muted)}
+.tools{display:flex;flex-wrap:wrap;gap:12px;align-items:end;margin:0 0 16px}
+details{margin-top:14px;padding:10px 16px}
+details summary{cursor:pointer;font:600 12px var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--silver)}
+table{border-collapse:collapse;width:100%;font-size:13px}
+th,td{border-bottom:1px solid var(--line);padding:7px 8px;text-align:left;vertical-align:top}
+th{font:600 11px var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+.scroll{overflow-x:auto}
+code{font-family:var(--mono);font-size:12.5px;background:rgba(61,139,255,.13);color:#bcd4ff;padding:1px 5px;border-radius:4px}
+a{color:#8fb9ff}
+.pill{display:inline-block;padding:3px 10px;border-radius:999px;background:var(--soft);color:#d4b3ff;border:1px solid rgba(164,107,255,.35);font-size:12px;margin:2px 4px 2px 0}
+.status{font:11px var(--mono);color:var(--muted)}
+.note{font-size:12px;color:var(--muted);margin-top:8px}
+.warn{border-left:3px solid var(--accent2);padding-left:10px}
+footer{position:relative;z-index:1;max-width:1260px;margin:0 auto;padding:0 22px 40px;color:var(--muted);font:11px var(--mono)}
+/* decision skeleton */
+.dgrid{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:16px}
+@media (max-width:960px){.dgrid{grid-template-columns:1fr}}
+.crumbs{display:flex;flex-direction:column;gap:6px;margin-bottom:14px}
+.crumb{all:unset;cursor:pointer;display:flex;gap:10px;align-items:baseline;font-size:13px;color:var(--muted);padding:4px 0;border-bottom:1px dashed var(--line)}
+.crumb b{color:#bcd4ff;font-weight:600}
+.crumb:hover b{text-decoration:underline}
+.step{font:600 11px var(--mono);color:var(--good);letter-spacing:.15em}
+.qtitle{font-size:20px;margin:6px 0 14px}
+.opts{display:grid;gap:10px}
+.opt{text-align:left;background:rgba(8,13,26,.85);border:1px solid rgba(61,139,255,.35);box-shadow:none;padding:14px 16px;border-radius:12px;font-weight:500;display:flex;justify-content:space-between;align-items:center;gap:12px}
+.opt:hover{border-color:var(--accent2);box-shadow:0 0 22px rgba(164,107,255,.35)}
+.opt::after{content:"→";font-family:var(--mono);color:var(--accent2)}
+.leafhead{font:600 11px var(--mono);letter-spacing:.2em;color:var(--good)}
+.leaf h4{font-size:22px;margin:6px 0 8px;color:#fff}
+.kv{display:grid;grid-template-columns:110px 1fr;gap:6px 12px;margin:12px 0;font-size:13.5px}
+.kv dt{font:600 11px var(--mono);color:var(--muted);text-transform:uppercase;letter-spacing:.08em;padding-top:2px}
+.kv dd{margin:0}
+.refs{margin:6px 0 0;padding-left:18px;font-size:13px}
+.refs li{margin:4px 0}
+.tree,.tree ul{list-style:none;margin:0;padding-left:16px}
+.tree{padding-left:0;font-size:13px}
+.tree ul{border-left:1px dashed rgba(150,170,210,.3);margin-left:6px}
+.tree li{position:relative;padding:3px 0 3px 12px}
+.tree ul>li::before{content:"";position:absolute;left:-16px;top:14px;width:22px;border-top:1px dashed rgba(150,170,210,.3)}
+.tnode{all:unset;cursor:pointer;color:var(--muted)}
+.tnode:hover{color:#fff}
+.tq{font:600 11px var(--mono);letter-spacing:.06em;color:#8fb9ff;text-transform:uppercase}
+.tleaf{color:#d4b3ff}
+.tleaf::before{content:"◆ ";color:var(--accent2)}
+li.onpath>.tnode,li.onpath>.tq{color:#fff;font-weight:700;text-shadow:0 0 10px rgba(164,107,255,.9)}
+li.here>.tnode{color:var(--good);text-shadow:0 0 10px rgba(45,226,230,.8)}
+@media (prefers-reduced-motion:reduce){.dot,section{animation:none}}
+</style>
+</head>
+<body>
+<header class="hero">
+  <canvas id="heroCanvas" aria-hidden="true"></canvas>
+  <div class="hero-inner">
+    <div>
+      <div class="eyebrow"><span class="dot"></span>Live simulation · synthetic cohort · in-browser</div>
+      <h1>Machine learning for patient medication data</h1>
+      <p class="sub">Prediction, patterns, time-to-event and causal effects, running live on simulated prescription data. Nothing leaves your browser.</p>
+    </div>
+    <div>
+      <div class="legend" style="margin-bottom:12px"><span><i style="background:#3d8bff;box-shadow:0 0 8px #3d8bff"></i>ATC drug class</span><span><i style="background:#c3cbd8"></i>Patient</span><span><i style="background:#d4b3ff;box-shadow:0 0 8px #a46bff"></i>Patient with ADR hospitalisation</span></div>
+      <div class="controls">
+        <label>Patients (N)
+          <select id="N"><option>1000</option><option selected>2000</option><option>4000</option></select></label>
+        <label>Random seed <input id="seed" type="number" value="2026" style="width:90px"></label>
+        <button id="regen">Simulate new cohort</button>
+        <button class="ghost" id="csv">Download data (CSV)</button>
+        <span class="status" id="status"></span>
+      </div>
+    </div>
+  </div>
+</header>
+<nav id="tabs">
+  <button data-t="overview" class="on">Overview</button>
+  <button data-t="decision">Decision skeleton</button>
+  <button data-t="supervised">Supervised prediction</button>
+  <button data-t="unsupervised">Unsupervised patterns</button>
+  <button data-t="survival">Time-to-event</button>
+  <button data-t="causal">Causal ML</button>
+  <button data-t="data">Data</button>
+  <button data-t="methods">Methods &amp; packages</button>
+</nav>
+<main>
+
+<!-- OVERVIEW -->
+<section id="overview" class="on">
+  <h2 data-mod="MODULE 00 // COHORT OVERVIEW">Simulated cohort at a glance</h2>
+  <p class="lead">One-year follow-up of adults with simulated prescriptions.</p>
+  <div class="kpis" id="kpis"></div>
+  <div class="grid g3">
+    <div class="card"><h3>ATC classes in use (%)</h3><div class="chartbox"><canvas id="c_atc"></canvas></div></div>
+    <div class="card"><h3>Number of drugs per patient (<code>n_drugs</code>)</h3><div class="chartbox"><canvas id="c_ndrugs"></canvas></div></div>
+    <div class="card"><h3>Adherence (<code>pdc</code>)</h3><div class="chartbox"><canvas id="c_pdc"></canvas></div></div>
+  </div>
+  <details><summary>About this cohort</summary>
+    <p>Simulated adults with a 1-year follow-up. Each patient gets a hidden medication profile. The profile drives which ATC classes they use.</p>
+    <p>Three outcomes are simulated with known rules: <code>adr_hosp</code> (adverse-drug-reaction hospitalisation), <code>disc_time</code>/<code>disc_event</code> (time to stopping the index drug), and <code>mace_1y</code> (cardiovascular event, for the causal tab). Because we know the rules, we can check what each algorithm recovers.</p>
+    <p>All data are synthetic. They do not describe real patients or real drug effects.</p>
+  </details>
+</section>
+
+<!-- DECISION -->
+<section id="decision">
+  <h2 data-mod="MODULE 01 // DECISION SKELETON">Which ML algorithm fits your question?</h2>
+  <p class="lead">Answer step by step. Each endpoint lists methods, software and key papers.</p>
+  <div class="dgrid">
+    <div class="card" id="wizard"></div>
+    <div class="card"><h3>Full skeleton map</h3><div id="treeMap"></div><p class="note">Click any branch to jump there. The glowing path is your current route.</p></div>
+  </div>
+</section>
+
+<!-- SUPERVISED -->
+<section id="supervised">
+  <h2 data-mod="MODULE 02 // SUPERVISED">Predict ADR hospitalisation (<code>adr_hosp</code>)</h2>
+  <p class="lead">Penalised logistic regression vs gradient-boosted trees. 70/30 train/test split.</p>
+  <div class="tools">
+    <label>Logistic penalty λ <select id="lam"><option>0</option><option selected>0.005</option><option>0.02</option><option>0.05</option><option>0.1</option></select></label>
+    <label>Mix α (0 ridge, 1 lasso) <select id="alpha"><option>0</option><option selected>0.5</option><option>1</option></select></label>
+    <label>Boosting trees <select id="ntree"><option>25</option><option selected>100</option><option>250</option></select></label>
+    <label>Learning rate <select id="lr"><option>0.05</option><option selected>0.1</option><option>0.3</option></select></label>
+    <label>Tree depth <select id="depth"><option>1</option><option selected>2</option><option>3</option></select></label>
+    <button id="fitSup">Fit models</button>
+  </div>
+  <div class="kpis" id="supk"></div>
+  <div class="grid g2">
+    <div class="card"><h3>ROC curve (test set)</h3><div class="chartbox"><canvas id="c_roc"></canvas></div></div>
+    <div class="card"><h3>Calibration (test set, deciles)</h3><div class="chartbox"><canvas id="c_cal"></canvas></div></div>
+    <div class="card"><h3>Logistic coefficients (per SD)</h3><div class="chartbox tall"><canvas id="c_coef"></canvas></div></div>
+    <div class="card"><h3>Boosting importance (total gain, %)</h3><div class="chartbox tall"><canvas id="c_imp"></canvas></div></div>
+  </div>
+  <details><summary>What to look for</summary>
+    <ul>
+      <li>The simulated risk has an interaction: <code>B01</code> × <code>M01A</code> (antithrombotic + NSAID). Trees with depth ≥ 2 can find it. A main-effects logistic model cannot.</li>
+      <li>Boosting does not always win. On small or mostly linear data, penalised logistic is often as good. Try N = 4000 and depth 2–3.</li>
+      <li>Raise λ with α = 1 (lasso). Weak coefficients drop to zero.</li>
+      <li>Check calibration, not just AUC. Points on the diagonal mean predicted risks match observed rates.</li>
+    </ul>
+  </details>
+  <details><summary>Medication-data pitfalls</summary>
+    <ul>
+      <li>Leakage: only use prescriptions dated before the prediction time.</li>
+      <li>Rare outcomes: report PR-AUC and calibration too.</li>
+      <li>Validate in a later calendar period or another region, not only a random split.</li>
+    </ul>
+  </details>
+</section>
+
+<!-- UNSUPERVISED -->
+<section id="unsupervised">
+  <h2 data-mod="MODULE 03 // UNSUPERVISED">Find co-medication patterns</h2>
+  <p class="lead">k-means on 10 ATC indicators (optionally plus age). Compare found clusters with the hidden true profiles.</p>
+  <div class="tools">
+    <label>Clusters k <input type="range" id="k" min="2" max="8" value="4"><span id="kval">4</span></label>
+    <label>Include age <select id="useAge"><option value="0" selected>No</option><option value="1">Yes</option></select></label>
+    <button id="fitK">Run k-means</button>
+  </div>
+  <div class="card" style="margin-bottom:16px"><h3>Cluster profiles (% using each ATC class)</h3><div class="scroll" id="heat"></div></div>
+  <div class="grid g2">
+    <div class="card"><h3>Elbow plot (within-cluster sum of squares)</h3><div class="chartbox"><canvas id="c_elbow"></canvas></div></div>
+    <div class="card"><h3>Found clusters vs hidden true profiles (counts)</h3><div class="scroll" id="xtab"></div></div>
+  </div>
+  <details><summary>What to look for</summary>
+    <ul>
+      <li>With k = 4, clear profiles (cardiometabolic, pain &amp; mental health) are found well. Overlapping ones (respiratory vs low use) mix. That is typical.</li>
+      <li>The elbow often bends near the true k, but not always. Use clinical sense too.</li>
+      <li>Adding age can split clusters by age instead of by medication. Scaling choices drive results.</li>
+    </ul>
+  </details>
+  <details><summary>Better options for binary drug data</summary>
+    <p>k-means assumes continuous data. For yes/no drug use, consider latent class analysis, k-modes, hierarchical clustering with a Jaccard distance, or association rules. For drug sequences over time, consider sequence analysis or trajectory models.</p>
+  </details>
+</section>
+
+<!-- SURVIVAL -->
+<section id="survival">
+  <h2 data-mod="MODULE 04 // TIME-TO-EVENT">Time to discontinuation (<code>disc_time</code>, <code>disc_event</code>)</h2>
+  <p class="lead">Penalised Cox model. Patients are censored at 365 days or earlier loss to follow-up.</p>
+  <div class="tools">
+    <label>Ridge penalty <select id="clam"><option>0</option><option selected>0.001</option><option>0.01</option><option>0.05</option></select></label>
+    <button id="fitCox">Fit model</button>
+  </div>
+  <div class="kpis" id="survk"></div>
+  <div class="grid g2">
+    <div class="card"><h3>Kaplan–Meier by predicted risk group (test set)</h3><div class="chartbox"><canvas id="c_km"></canvas></div></div>
+    <div class="card"><h3>Hazard ratios (95% CI)</h3><div class="scroll" id="hrtab"></div></div>
+  </div>
+  <details><summary>What to look for</summary>
+    <ul>
+      <li>Well-separated curves mean the model ranks patients well. The C-index puts a number on it.</li>
+      <li>In the simulation, lower <code>pdc</code>, antidepressants (<code>N06A</code>) and opioids (<code>N02A</code>) raise the hazard of stopping.</li>
+    </ul>
+  </details>
+  <details><summary>ML extensions (not run here)</summary>
+    <p>Random survival forests, gradient-boosted Cox models and neural survival models (e.g. DeepSurv) relax the proportional-hazards and linearity assumptions. Compare them with the penalised Cox using the C-index, time-dependent AUC and the integrated Brier score. Competing risks (e.g. death) need dedicated methods.</p>
+  </details>
+</section>
+
+<!-- CAUSAL -->
+<section id="causal">
+  <h2 data-mod="MODULE 05 // CAUSAL ML">Effect of statin initiation (<code>statin_init</code>) on <code>mace_1y</code></h2>
+  <p class="lead">Older, diabetic and previously hospitalised patients are more likely to start. They also have higher risk. That is confounding by indication.</p>
+  <div class="tools">
+    <label>Confounding strength <input type="range" id="gamma" min="0" max="2" step="0.25" value="1"><span id="gval">1</span></label>
+    <button id="fitCausal">Estimate</button>
+  </div>
+  <div class="kpis" id="causk"></div>
+  <div class="grid g2">
+    <div class="card"><h3>Average treatment effect (risk difference, %-points)</h3><div class="chartbox"><canvas id="c_ate"></canvas></div></div>
+    <div class="card"><h3>Effect by age group: T-learner vs truth</h3><div class="chartbox"><canvas id="c_cate"></canvas></div></div>
+    <div class="card"><h3>Propensity score overlap</h3><div class="chartbox"><canvas id="c_ps"></canvas></div></div>
+    <div class="card"><h3>How the estimators differ</h3>
+      <table>
+        <tr><th>Estimator</th><th>Uses</th></tr>
+        <tr><td>Naive</td><td>Raw difference in risk. Ignores confounding.</td></tr>
+        <tr><td>G-computation</td><td>Outcome model only.</td></tr>
+        <tr><td>IPTW</td><td>Propensity score model only.</td></tr>
+        <tr><td>AIPW (doubly robust)</td><td>Both models. Consistent if either is right. TMLE and double ML build on this idea.</td></tr>
+        <tr><td>T-learner</td><td>Separate boosted models per arm. Gives patient-level effects (CATE).</td></tr>
+      </table>
+    </div>
+  </div>
+  <details><summary>What to look for</summary>
+    <ul>
+      <li>Set confounding to 0. All estimators then agree with the truth.</li>
+      <li>Raise it. The naive estimate drifts toward harm; adjusted estimators stay close to the truth.</li>
+      <li>The true effect is larger at age ≥ 70. The T-learner should pick up that gradient.</li>
+      <li>The truth is known only because the data are simulated.</li>
+    </ul>
+  </details>
+  <details><summary>Medication-data pitfalls</summary>
+    <ul>
+      <li>Use a new-user, active-comparator design where possible (target trial emulation).</li>
+      <li>Avoid immortal time: align eligibility, treatment start and follow-up start.</li>
+      <li>Report uncertainty (bootstrap or influence-function CIs). Not shown here to keep it fast.</li>
+    </ul>
+  </details>
+</section>
+
+<!-- DATA -->
+<section id="data">
+  <h2 data-mod="DATA // DICTIONARY">Simulated dataset</h2>
+  <p class="lead">One row per patient. Download as CSV to try the same methods in R or Python.</p>
+  <div class="card"><h3>Variable dictionary</h3><div class="scroll" id="dict"></div></div>
+  <div class="card" style="margin-top:16px"><h3>First 12 rows</h3><div class="scroll" id="preview"></div></div>
+</section>
+
+<!-- METHODS -->
+<section id="methods">
+  <h2 data-mod="REFERENCE // METHODS">Algorithms and packages</h2>
+  <p class="lead">A quick map from method to software.</p>
+  <div class="card scroll" id="pkgtab"></div>
+  <div class="card" style="margin-top:16px"><h3>References</h3><ol class="refs" id="reflist"></ol></div>
+  <details open><summary>General pitfalls with medication data</summary>
+    <ul>
+      <li><b>Exposure definition</b>: PDC, MPR and treatment episodes depend on assumed dose and grace periods. State them.</li>
+      <li><b>Prevalent-user bias</b>: prefer new users.</li>
+      <li><b>Immortal time bias</b>: start follow-up when treatment is assigned.</li>
+      <li><b>Confounding by indication</b>: prediction models are not causal models.</li>
+      <li><b>Leakage</b>: no future prescriptions in the features.</li>
+      <li><b>Transportability</b>: validate across time periods, regions and data sources.</li>
+      <li><b>Explainability</b>: use SHAP or partial dependence plots, and check subgroup fairness.</li>
+    </ul>
+  </details>
+</section>
+</main>
+<footer>Simulated data for teaching and demonstration only. Not real patients, not clinical advice. Built with plain JavaScript and Chart.js.</footer>
+
+<script>
+"use strict";
+/* ---------- helpers ---------- */
+const $=s=>document.querySelector(s);
+const css=v=>getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+const sig=x=>1/(1+Math.exp(-x));
+const clip=(x,a,b)=>Math.max(a,Math.min(b,x));
+const mean=a=>{let s=0;for(const v of a)s+=v;return s/a.length;};
+const fmt=(x,d=1)=>Number.isFinite(x)?x.toFixed(d):'–';
+// neon blue, neon violet, cyan, silver, slate-blue, light violet, sky, amber
+const PAL=['#3d8bff','#a46bff','#2de2e6','#c3cbd8','#6f86b8','#d4b3ff','#5cc8ff','#ffb347'];
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+function makeRng(seed){const u=mulberry32(seed>>>0);let spare=null;return{u,
+  norm(){if(spare!==null){const s=spare;spare=null;return s;}let x,y,r;do{x=2*u()-1;y=2*u()-1;r=x*x+y*y;}while(r>=1||r===0);const f=Math.sqrt(-2*Math.log(r)/r);spare=y*f;return x*f;},
+  bern(p){return u()<p?1:0;},
+  pois(l){const L=Math.exp(-l);let k=0,p=1;do{k++;p*=u();}while(p>L);return k-1;}};}
+
+/* ---------- simulation ---------- */
+const ATC=['C10','C07','C09','A10','B01','N06A','N02A','R03','M01A','A02B'];
+const ATC_NAME={C10:'Lipid modifying agents',C07:'Beta blocking agents',C09:'Renin-angiotensin system agents',A10:'Drugs used in diabetes',B01:'Antithrombotic agents',N06A:'Antidepressants',N02A:'Opioids',R03:'Drugs for obstructive airway diseases',M01A:'NSAIDs',A02B:'Drugs for peptic ulcer and GORD'};
+const PROFILES=['Cardiometabolic','Pain & mental health','Respiratory','Low medication use'];
+const PROFILE_P=[
+ [0.85,0.60,0.70,0.55,0.60,0.10,0.08,0.08,0.10,0.40],
+ [0.15,0.10,0.15,0.10,0.10,0.70,0.60,0.10,0.50,0.55],
+ [0.15,0.10,0.15,0.10,0.10,0.15,0.10,0.85,0.15,0.30],
+ [0.08,0.05,0.08,0.04,0.04,0.06,0.04,0.06,0.12,0.10]];
+function generate(N,seed){
+  const r=makeRng(seed),d=[];
+  for(let i=0;i<N;i++){
+    const age=Math.round(clip(64+13*r.norm(),18,95));
+    const sex=r.bern(0.5)?'F':'M';
+    const egfr=Math.round(clip(95-0.7*(age-50)+12*r.norm(),8,130));
+    const w=[Math.exp(0.05*(age-65)),0.7,0.45,1.1*Math.exp(-0.04*(age-65))];
+    let u=r.u()*w.reduce((a,b)=>a+b),k=0;while(k<3&&u>w[k]){u-=w[k];k++;}
+    const p={id:i+1,age,sex,egfr,true_profile:PROFILES[k]};
+    let n=0;ATC.forEach((c,j)=>{p[c]=r.bern(PROFILE_P[k][j]);n+=p[c];});
+    p.prior_hosp=r.bern(sig(-2+0.03*(age-65)+0.15*n));
+    p.n_drugs=n+r.pois(1+0.3*n);
+    p.pdc=+clip(0.88-0.015*p.n_drugs-0.08*p.N06A+0.12*r.norm(),0.05,1).toFixed(3);
+    const lp=-3.1+0.03*(age-65)+0.6*(age>=80)+0.12*p.n_drugs+1.4*p.B01*p.M01A+0.6*p.N02A+0.7*p.prior_hosp-0.015*(egfr-75)-0.8*(p.pdc-0.8);
+    p.adr_hosp=r.bern(sig(lp));
+    const eta=2.0*(0.8-p.pdc)+0.04*p.n_drugs+0.4*p.N06A+0.3*p.N02A-0.01*(age-65)+0.2*p.prior_hosp;
+    const T=420*Math.pow(-Math.log(r.u()),1/1.3)*Math.exp(-eta/1.3);
+    const C=90+r.u()*640,end=Math.min(C,365);
+    p.disc_time=Math.max(1,Math.round(Math.min(T,end)));p.disc_event=T<=end?1:0;
+    p.split=r.u()<0.7?'train':'test';
+    d.push(p);
+  }
+  return d;
+}
+function genCausal(d,gamma,seed){
+  const r=makeRng(seed+7919);
+  for(const p of d){
+    const ps=sig(-0.4+gamma*(0.05*(p.age-65)+0.9*p.A10+0.8*p.prior_hosp-0.02*(p.egfr-75)));
+    p.statin_init=r.bern(ps);
+    const base=-2.4+0.05*(p.age-65)+0.7*p.A10+0.9*p.prior_hosp+0.3*(p.sex==='M')-0.015*(p.egfr-75);
+    const tau=-0.15-0.65*(p.age>=70);
+    p.p0_true=+sig(base).toFixed(4);p.p1_true=+sig(base+tau).toFixed(4);
+    p.mace_1y=r.bern(p.statin_init?p.p1_true:p.p0_true);
+  }
+}
+
+/* ---------- design matrices ---------- */
+const val=(p,f)=>f==='sex'?(p.sex==='F'?1:0):p[f];
+const mat=(rows,fs)=>rows.map(p=>fs.map(f=>val(p,f)));
+function standardizer(X){const p=X[0].length,mu=new Array(p).fill(0),sd=new Array(p).fill(0);
+  for(const x of X)for(let j=0;j<p;j++)mu[j]+=x[j]/X.length;
+  for(const x of X)for(let j=0;j<p;j++)sd[j]+=(x[j]-mu[j])**2/X.length;
+  for(let j=0;j<p;j++)sd[j]=Math.sqrt(sd[j])||1;
+  return{mu,sd,apply:M=>M.map(x=>x.map((v,j)=>(v-mu[j])/sd[j]))};}
+const cols=(X)=>X[0].map((_,j)=>Float64Array.from(X,x=>x[j]));
+
+/* ---------- models ---------- */
+function fitLogit(X,y,lambda=0,alpha=0,iters=500,lr=0.5){
+  const n=X.length,p=X[0].length,yb=clip(mean(y),1e-4,1-1e-4);let b0=Math.log(yb/(1-yb));const w=new Float64Array(p),g=new Float64Array(p);
+  for(let it=0;it<iters;it++){g.fill(0);let g0=0;
+    for(let i=0;i<n;i++){const x=X[i];let z=b0;for(let j=0;j<p;j++)z+=w[j]*x[j];const e=sig(z)-y[i];g0+=e;for(let j=0;j<p;j++)g[j]+=e*x[j];}
+    b0-=lr*g0/n;const t=lr*lambda*alpha;
+    for(let j=0;j<p;j++){const v=w[j]-lr*(g[j]/n+lambda*(1-alpha)*w[j]);w[j]=Math.sign(v)*Math.max(0,Math.abs(v)-t);}}
+  return{b0,w,pred:M=>M.map(x=>{let z=b0;for(let j=0;j<p;j++)z+=w[j]*x[j];return sig(z);})};}
+
+function makeEdges(C,nb=16){return C.map(c=>{const u=[...new Set(c)].sort((a,b)=>a-b);let e=[];
+  if(u.length<=nb){for(let i=0;i<u.length-1;i++)e.push((u[i]+u[i+1])/2);}
+  else{const s=Array.from(c).sort((a,b)=>a-b);for(let q=1;q<nb;q++)e.push(s[Math.floor(q*s.length/nb)]);e=[...new Set(e)];}
+  return e;});}
+function binCols(C,E){return C.map((c,j)=>{const e=E[j],o=new Uint8Array(c.length);for(let i=0;i<c.length;i++){let b=0;while(b<e.length&&c[i]>e[b])b++;o[i]=b;}return o;});}
+function walk(node,B,i){while(node.f!==undefined)node=B[node.f][i]<=node.b?node.l:node.r;return node.v;}
+function fitGBM(B,y,{trees=100,lr=0.1,depth=2,minLeaf=10,lam=1}={}){
+  const n=y.length,p=B.length,yb=clip(mean(y),1e-4,1-1e-4),f0=Math.log(yb/(1-yb));
+  const F=new Float64Array(n).fill(f0),g=new Float64Array(n),h=new Float64Array(n),imp=new Float64Array(p),T=[];
+  const NB=32,hg=new Float64Array(NB),hh=new Float64Array(NB),hc=new Int32Array(NB);
+  function build(idx,d){let G=0,H=0;for(const i of idx){G+=g[i];H+=h[i];}
+    const leaf={v:lr*G/(H+lam)};if(d===0||idx.length<2*minLeaf)return leaf;
+    const base=G*G/(H+lam);let best={gain:1e-9};
+    for(let f=0;f<p;f++){hg.fill(0);hh.fill(0);hc.fill(0);const col=B[f];let mb=0;
+      for(const i of idx){const b=col[i];hg[b]+=g[i];hh[b]+=h[i];hc[b]++;if(b>mb)mb=b;}
+      let GL=0,HL=0,cL=0;
+      for(let b=0;b<mb;b++){GL+=hg[b];HL+=hh[b];cL+=hc[b];if(cL<minLeaf)continue;if(idx.length-cL<minLeaf)break;
+        const gain=GL*GL/(HL+lam)+(G-GL)**2/(H-HL+lam)-base;if(gain>best.gain)best={gain,f,b};}}
+    if(best.f===undefined)return leaf;imp[best.f]+=best.gain;
+    const L=[],R=[],col=B[best.f];for(const i of idx)(col[i]<=best.b?L:R).push(i);
+    return{f:best.f,b:best.b,l:build(L,d-1),r:build(R,d-1)};}
+  const all=Array.from({length:n},(_,i)=>i);
+  for(let t=0;t<trees;t++){for(let i=0;i<n;i++){const q=sig(F[i]);g[i]=y[i]-q;h[i]=q*(1-q);}
+    const tr=build(all,depth);T.push(tr);for(let i=0;i<n;i++)F[i]+=walk(tr,B,i);}
+  return{f0,T,imp,pred:(Bt,nt)=>{const o=new Float64Array(nt);for(let i=0;i<nt;i++){let z=f0;for(const t of T)z+=walk(t,Bt,i);o[i]=sig(z);}return o;}};}
+
+function solve(A,b,p){const M=[];for(let i=0;i<p;i++){M.push([...A.slice(i*p,i*p+p),b[i]]);}
+  for(let c=0;c<p;c++){let piv=c;for(let r=c+1;r<p;r++)if(Math.abs(M[r][c])>Math.abs(M[piv][c]))piv=r;[M[c],M[piv]]=[M[piv],M[c]];
+    for(let r=0;r<p;r++){if(r===c)continue;const f=M[r][c]/M[c][c];for(let k=c;k<=p;k++)M[r][k]-=f*M[c][k];}}
+  return M.map((row,i)=>row[p]/row[i]);}
+function invert(A,p){const out=new Float64Array(p*p);for(let j=0;j<p;j++){const e=new Array(p).fill(0);e[j]=1;const x=solve(A,e,p);for(let i=0;i<p;i++)out[i*p+j]=x[i];}return out;}
+function fitCox(X,time,ev,lam){
+  const n=X.length,p=X[0].length,b=new Float64Array(p),ord=Array.from({length:n},(_,i)=>i).sort((a,c)=>time[c]-time[a]);let I;
+  for(let it=0;it<30;it++){
+    const r=X.map(x=>{let z=0;for(let j=0;j<p;j++)z+=x[j]*b[j];return Math.exp(z);});
+    let S0=0;const S1=new Float64Array(p),S2=new Float64Array(p*p),gr=new Float64Array(p);I=new Float64Array(p*p);
+    let k=0;while(k<n){const t=time[ord[k]];let k2=k;
+      while(k2<n&&time[ord[k2]]===t){const i=ord[k2],x=X[i];S0+=r[i];for(let a=0;a<p;a++){S1[a]+=r[i]*x[a];for(let c=0;c<p;c++)S2[a*p+c]+=r[i]*x[a]*x[c];}k2++;}
+      for(let m=k;m<k2;m++){const i=ord[m];if(!ev[i])continue;const x=X[i];
+        for(let a=0;a<p;a++){gr[a]+=x[a]-S1[a]/S0;for(let c=0;c<p;c++)I[a*p+c]+=S2[a*p+c]/S0-S1[a]*S1[c]/(S0*S0);}}
+      k=k2;}
+    for(let a=0;a<p;a++){gr[a]-=lam*n*b[a];I[a*p+a]+=lam*n;}
+    const st=solve(I,gr,p);let mx=0;for(let a=0;a<p;a++){b[a]+=st[a];mx=Math.max(mx,Math.abs(st[a]));}if(mx<1e-8)break;}
+  return{b,cov:invert(I,p)};}
+function cindex(risk,time,ev){let c=0,t=0;const n=risk.length;
+  for(let i=0;i<n;i++){if(!ev[i])continue;for(let j=0;j<n;j++){if(time[j]>time[i]){t++;if(risk[i]>risk[j])c++;else if(risk[i]===risk[j])c+=0.5;}}}return c/t;}
+function km(time,ev){const idx=time.map((_,i)=>i).sort((a,b)=>time[a]-time[b]);let n=idx.length,S=1,k=0;const pts=[{x:0,y:1}];
+  while(k<idx.length){const t=time[idx[k]];let d=0,c=0;while(k<idx.length&&time[idx[k]]===t){ev[idx[k]]?d++:c++;k++;}
+    if(d>0){S*=1-d/n;pts.push({x:t,y:S});}n-=d+c;}
+  pts.push({x:365,y:S});return pts;}
+const d2=(a,b)=>{let s=0;for(let j=0;j<a.length;j++)s+=(a[j]-b[j])**2;return s;};
+function kmeans(X,k,seed,iters=80){const r=makeRng(seed),n=X.length,p=X[0].length;const C=[X[Math.floor(r.u()*n)].slice()];const D=new Float64Array(n).fill(Infinity);
+  while(C.length<k){let s=0;for(let i=0;i<n;i++){D[i]=Math.min(D[i],d2(X[i],C[C.length-1]));s+=D[i];}let u=r.u()*s,i=0;while(i<n-1&&u>D[i]){u-=D[i];i++;}C.push(X[i].slice());}
+  const A=new Int32Array(n).fill(-1);
+  for(let it=0;it<iters;it++){let ch=0;
+    for(let i=0;i<n;i++){let bi=0,bd=Infinity;for(let c=0;c<k;c++){const dd=d2(X[i],C[c]);if(dd<bd){bd=dd;bi=c;}}if(A[i]!==bi){ch++;A[i]=bi;}}
+    if(ch===0)break;
+    const S=Array.from({length:k},()=>new Float64Array(p)),cnt=new Int32Array(k);
+    for(let i=0;i<n;i++){cnt[A[i]]++;for(let j=0;j<p;j++)S[A[i]][j]+=X[i][j];}
+    for(let c=0;c<k;c++)if(cnt[c])for(let j=0;j<p;j++)C[c][j]=S[c][j]/cnt[c];}
+  let wss=0;for(let i=0;i<n;i++)wss+=d2(X[i],C[A[i]]);return{A,C,wss};}
+function rocAuc(s,y){const idx=Array.from(s.keys()).sort((a,b)=>s[b]-s[a]);let P=0,N=0;for(const v of y)v?P++:N++;
+  let tp=0,fp=0,ptp=0,pfp=0,auc=0;const pts=[{x:0,y:0}];
+  for(let k=0;k<idx.length;){const sc=s[idx[k]];while(k<idx.length&&s[idx[k]]===sc){y[idx[k]]?tp++:fp++;k++;}
+    auc+=(fp-pfp)/N*(tp+ptp)/2/P;pts.push({x:fp/N,y:tp/P});ptp=tp;pfp=fp;}
+  return{pts,auc};}
+function calib(s,y,g=10){const idx=Array.from(s.keys()).sort((a,b)=>s[a]-s[b]),o=[];
+  for(let q=0;q<g;q++){const a=Math.floor(q*idx.length/g),b=Math.floor((q+1)*idx.length/g);let ms=0,my=0;for(let k=a;k<b;k++){ms+=s[idx[k]];my+=y[idx[k]];}o.push({x:ms/(b-a),y:my/(b-a)});}return o;}
+
+/* ---------- charts ---------- */
+const CH={};
+function chart(id,cfg){if(CH[id])CH[id].destroy();CH[id]=new Chart(document.getElementById(id),cfg);return CH[id];}
+function initChartDefaults(){Chart.defaults.color='#9aa6ba';Chart.defaults.borderColor='rgba(150,170,210,.14)';Chart.defaults.plugins.tooltip.backgroundColor='rgba(8,13,26,.95)';Chart.defaults.plugins.tooltip.borderColor='rgba(164,107,255,.6)';Chart.defaults.plugins.tooltip.borderWidth=1;Chart.defaults.font.family='system-ui,-apple-system,Segoe UI,Roboto,sans-serif';Chart.defaults.maintainAspectRatio=false;Chart.defaults.animation=false;}
+function hist(values,bins,lo,hi){const w=(hi-lo)/bins,c=new Array(bins).fill(0);for(const v of values){c[clip(Math.floor((v-lo)/w),0,bins-1)]++;}return{labels:c.map((_,i)=>+(lo+i*w).toFixed(2)),c};}
+const kpi=(el,items)=>{$(el).innerHTML=items.map(([v,l])=>`<div class="kpi"><div class="v" data-v="${v}">${v}</div><div class="l">${l}</div></div>`).join('');$(el).querySelectorAll('.v').forEach(countUp);};
+const REDUCE=matchMedia('(prefers-reduced-motion: reduce)').matches;
+function countUp(e){const s=e.dataset.v;if(REDUCE||s.includes('/'))return;const m=s.match(/^(-?)([\d,]*\.?\d+)(.*)$/);if(!m)return;
+  const num=parseFloat(m[2].replace(/,/g,'')),dec=(m[2].split('.')[1]||'').length,comma=m[2].includes(','),t0=performance.now();
+  (function step(t){const k=Math.min(1,(t-t0)/800),f=1-Math.pow(1-k,3);let v=(num*f).toFixed(dec);if(comma)v=Number(v).toLocaleString('en-US',{minimumFractionDigits:dec,maximumFractionDigits:dec});e.textContent=m[1]+v+m[3];if(k<1)requestAnimationFrame(step);})(t0);}
+const lineXY=(label,data,color,extra={})=>({label,data,borderColor:color,backgroundColor:color,pointRadius:0,borderWidth:2,...extra});
+
+/* ---------- state ---------- */
+let DATA=[];const dirty={};let current='overview';
+function status(t){$('#status').textContent=t;}
+function regen(){STATE.N=+$('#N').value;STATE.seed=+$('#seed').value||1;
+  DATA=generate(STATE.N,STATE.seed);genCausal(DATA,+$('#gamma').value,STATE.seed);Hero.setData(DATA);
+  Object.keys(RUN).forEach(k=>dirty[k]=true);runActive();}
+const STATE={N:2000,seed:2026};
+function runActive(){if(dirty[current]&&RUN[current]){status('Computing…');setTimeout(()=>{const t0=performance.now();RUN[current]();dirty[current]=false;status(`N = ${DATA.length} · seed ${STATE.seed} · ${Math.round(performance.now()-t0)} ms`);},20);}}
+
+/* ---------- overview ---------- */
+function renderOverview(){const n=DATA.length;
+  kpi('#kpis',[[n.toLocaleString('en-US'),'Patients'],[fmt(100*mean(DATA.map(p=>p.adr_hosp)))+'%','ADR hospitalisation (adr_hosp)'],
+    [fmt(100*mean(DATA.map(p=>p.n_drugs>=5)))+'%','Polypharmacy (n_drugs ≥ 5)'],[fmt(mean(DATA.map(p=>p.pdc)),2),'Mean adherence (pdc)'],
+    [fmt(100*mean(DATA.map(p=>p.disc_event)))+'%','Discontinued within follow-up (disc_event)']]);
+  chart('c_atc',{type:'bar',data:{labels:ATC,datasets:[{data:ATC.map(c=>100*mean(DATA.map(p=>p[c]))),backgroundColor:PAL[0]}]},
+    options:{indexAxis:'y',plugins:{legend:{display:false},tooltip:{callbacks:{title:i=>`${i[0].label} – ${ATC_NAME[i[0].label]}`,label:i=>fmt(i.raw)+'%'}}},scales:{x:{title:{display:true,text:'% of patients'}}}}});
+  const mx=Math.max(...DATA.map(p=>p.n_drugs));const c=new Array(mx+1).fill(0);DATA.forEach(p=>c[p.n_drugs]++);
+  chart('c_ndrugs',{type:'bar',data:{labels:c.map((_,i)=>i),datasets:[{data:c,backgroundColor:c.map((_,i)=>i>=5?PAL[1]:PAL[0])}]},
+    options:{plugins:{legend:{display:false}},scales:{x:{title:{display:true,text:'n_drugs (violet: ≥ 5)'}},y:{title:{display:true,text:'Patients'}}}}});
+  const h=hist(DATA.map(p=>p.pdc),20,0,1);
+  chart('c_pdc',{type:'bar',data:{labels:h.labels,datasets:[{data:h.c,backgroundColor:h.labels.map(l=>l<0.8?PAL[1]:PAL[0])}]},
+    options:{plugins:{legend:{display:false}},scales:{x:{title:{display:true,text:'pdc (violet: < 0.80)'}},y:{title:{display:true,text:'Patients'}}}}});}
+
+/* ---------- supervised ---------- */
+const SUP_X=['age','sex','egfr','prior_hosp','n_drugs','pdc',...ATC];
+function renderSupervised(){
+  const tr=DATA.filter(p=>p.split==='train'),te=DATA.filter(p=>p.split==='test');
+  const Xtr=mat(tr,SUP_X),Xte=mat(te,SUP_X),ytr=tr.map(p=>p.adr_hosp),yte=te.map(p=>p.adr_hosp);
+  const st=standardizer(Xtr),Ztr=st.apply(Xtr),Zte=st.apply(Xte);
+  const lg=fitLogit(Ztr,ytr,+$('#lam').value,+$('#alpha').value);const pl=lg.pred(Zte);
+  const Ctr=cols(Xtr),Cte=cols(Xte),E=makeEdges(Ctr),Btr=binCols(Ctr,E),Bte=binCols(Cte,E);
+  const gb=fitGBM(Btr,ytr,{trees:+$('#ntree').value,lr:+$('#lr').value,depth:+$('#depth').value});const pg=Array.from(gb.pred(Bte,te.length));
+  const r1=rocAuc(pl,yte),r2=rocAuc(pg,yte);
+  kpi('#supk',[[fmt(r1.auc,3),'AUC – penalised logistic'],[fmt(r2.auc,3),'AUC – gradient boosting'],[`${tr.length} / ${te.length}`,'Train / test patients'],[fmt(100*mean(yte))+'%','Outcome rate (test)']]);
+  const diag=lineXY('Chance',[{x:0,y:0},{x:1,y:1}],css('--muted'),{borderDash:[4,4],borderWidth:1});
+  chart('c_roc',{type:'line',data:{datasets:[lineXY('Penalised logistic',r1.pts,PAL[0]),lineXY('Gradient boosting',r2.pts,PAL[1]),diag]},
+    options:{parsing:false,scales:{x:{type:'linear',min:0,max:1,title:{display:true,text:'1 – specificity'}},y:{min:0,max:1,title:{display:true,text:'Sensitivity'}}}}});
+  const c1=calib(pl,yte),c2=calib(pg,yte),m=Math.max(...c1.map(p=>Math.max(p.x,p.y)),...c2.map(p=>Math.max(p.x,p.y)))*1.05;
+  chart('c_cal',{type:'line',data:{datasets:[lineXY('Penalised logistic',c1,PAL[0],{pointRadius:3}),lineXY('Gradient boosting',c2,PAL[1],{pointRadius:3}),lineXY('Perfect',[{x:0,y:0},{x:m,y:m}],css('--muted'),{borderDash:[4,4],borderWidth:1})]},
+    options:{parsing:false,scales:{x:{type:'linear',min:0,max:m,title:{display:true,text:'Mean predicted risk'}},y:{min:0,max:m,title:{display:true,text:'Observed rate'}}}}});
+  const co=SUP_X.map((f,j)=>[f,lg.w[j]]).sort((a,b)=>Math.abs(b[1])-Math.abs(a[1]));
+  chart('c_coef',{type:'bar',data:{labels:co.map(c=>c[0]),datasets:[{data:co.map(c=>c[1]),backgroundColor:co.map(c=>c[1]===0?PAL[3]:c[1]>0?PAL[1]:PAL[0])}]},
+    options:{indexAxis:'y',plugins:{legend:{display:false},tooltip:{callbacks:{label:i=>'log-odds per SD: '+fmt(i.raw,3)}}},scales:{x:{title:{display:true,text:'log-odds per SD (silver = shrunk to 0)'}}}}});
+  const tot=gb.imp.reduce((a,b)=>a+b,0)||1,im=SUP_X.map((f,j)=>[f,100*gb.imp[j]/tot]).sort((a,b)=>b[1]-a[1]);
+  chart('c_imp',{type:'bar',data:{labels:im.map(c=>c[0]),datasets:[{data:im.map(c=>c[1]),backgroundColor:PAL[1]}]},
+    options:{indexAxis:'y',plugins:{legend:{display:false}},scales:{x:{title:{display:true,text:'% of total gain'}}}}});}
+
+/* ---------- unsupervised ---------- */
+function renderUnsup(){
+  const k=+$('#k').value,useAge=$('#useAge').value==='1';
+  const X=DATA.map(p=>{const v=ATC.map(c=>p[c]);if(useAge)v.push((p.age-18)/77);return v;});
+  const best=kmeans(X,k,STATE.seed);
+  const order=[...Array(k).keys()].map(c=>({c,n:best.A.filter(a=>a===c).length})).sort((a,b)=>b.n-a.n).map(o=>o.c);
+  const accent=css('--accent');
+  let h=`<table><tr><th>Cluster</th><th class="num">n</th><th class="num">age</th><th class="num">n_drugs</th><th class="num">adr_hosp %</th>${ATC.map(c=>`<th class="num" title="${ATC_NAME[c]}">${c}</th>`).join('')}</tr>`;
+  order.forEach((c,ri)=>{const m=DATA.filter((_,i)=>best.A[i]===c);
+    h+=`<tr><td>${ri+1}</td><td class="num">${m.length}</td><td class="num">${fmt(mean(m.map(p=>p.age)),0)}</td><td class="num">${fmt(mean(m.map(p=>p.n_drugs)))}</td><td class="num">${fmt(100*mean(m.map(p=>p.adr_hosp)))}</td>`+
+      ATC.map(a=>{const v=mean(m.map(p=>p[a]));return `<td class="num" style="background:color-mix(in srgb, ${accent} ${Math.round(v*85)}%, transparent);color:${v>0.55?'#fff':'inherit'}">${Math.round(100*v)}</td>`;}).join('')+'</tr>';});
+  $('#heat').innerHTML=h+'</table>';
+  let x=`<table><tr><th>Cluster</th>${PROFILES.map(p=>`<th class="num">${p}</th>`).join('')}</tr>`;
+  order.forEach((c,ri)=>{x+=`<tr><td>${ri+1}</td>`+PROFILES.map(pr=>`<td class="num">${DATA.filter((p,i)=>best.A[i]===c&&p.true_profile===pr).length}</td>`).join('')+'</tr>';});
+  $('#xtab').innerHTML=x+'</table><p class="note">The true profiles are hidden from the algorithm. They exist only because the data are simulated.</p>';
+  const ks=[1,2,3,4,5,6,7,8],w=ks.map(kk=>kk===k?best.wss:kmeans(X,kk,STATE.seed).wss);
+  chart('c_elbow',{type:'line',data:{labels:ks,datasets:[{data:w,borderColor:PAL[0],backgroundColor:ks.map(kk=>kk===k?PAL[1]:PAL[0]),pointRadius:ks.map(kk=>kk===k?6:3)}]},
+    options:{plugins:{legend:{display:false}},scales:{x:{title:{display:true,text:'k'}},y:{title:{display:true,text:'WSS'}}}}});}
+
+/* ---------- survival ---------- */
+const SURV_X=['age','sex','n_drugs','pdc','prior_hosp','N06A','N02A'];
+const SURV_UNIT={age:[10,'per 10 years'],sex:[1,'F vs M'],n_drugs:[1,'per drug'],pdc:[0.1,'per 0.1'],prior_hosp:[1,'yes vs no'],N06A:[1,'yes vs no'],N02A:[1,'yes vs no']};
+function renderSurv(){
+  const tr=DATA.filter(p=>p.split==='train'),te=DATA.filter(p=>p.split==='test');
+  const Xtr=mat(tr,SURV_X),st=standardizer(Xtr),Ztr=st.apply(Xtr),Zte=st.apply(mat(te,SURV_X));
+  const m=fitCox(Ztr,tr.map(p=>p.disc_time),tr.map(p=>p.disc_event),+$('#clam').value),P=SURV_X.length;
+  const risk=Zte.map(z=>z.reduce((s,v,j)=>s+v*m.b[j],0)),tt=te.map(p=>p.disc_time),ee=te.map(p=>p.disc_event);
+  const ci=cindex(risk,tt,ee);
+  kpi('#survk',[[fmt(ci,3),'C-index (test)'],[fmt(100*mean(tr.map(p=>p.disc_event)))+'%','Events (train)'],[`${tr.length} / ${te.length}`,'Train / test patients']]);
+  const sorted=[...risk].sort((a,b)=>a-b),q1=sorted[Math.floor(sorted.length/3)],q2=sorted[Math.floor(2*sorted.length/3)];
+  const grp=risk.map(r=>r<=q1?0:r<=q2?1:2),names=['Low risk','Medium risk','High risk'];
+  chart('c_km',{type:'line',data:{datasets:[0,1,2].map(g=>{const idx=grp.map((v,i)=>v===g?i:-1).filter(i=>i>=0);
+      return lineXY(names[g],km(idx.map(i=>tt[i]),idx.map(i=>ee[i])),PAL[[2,4,1][g]],{stepped:'after'});})},
+    options:{parsing:false,scales:{x:{type:'linear',min:0,max:365,title:{display:true,text:'Days since start'}},y:{min:0,max:1,title:{display:true,text:'Still on treatment'}}}}});
+  let h='<table><tr><th>Variable</th><th>Unit</th><th class="num">HR</th><th class="num">95% CI</th></tr>';
+  SURV_X.forEach((f,j)=>{const [s,u]=SURV_UNIT[f],k=s/st.sd[j],b=m.b[j]*k,se=Math.sqrt(m.cov[j*P+j])*Math.abs(k);
+    h+=`<tr><td><code>${f}</code></td><td>${u}</td><td class="num">${fmt(Math.exp(b),2)}</td><td class="num">${fmt(Math.exp(b-1.96*se),2)}–${fmt(Math.exp(b+1.96*se),2)}</td></tr>`;});
+  $('#hrtab').innerHTML=h+'</table><p class="note">HR > 1 means a higher hazard of stopping. CIs ignore the penalty, so they are approximate.</p>';}
+
+/* ---------- causal ---------- */
+const CONF_X=['age','sex','egfr','prior_hosp','A10'];
+function renderCausal(){
+  genCausal(DATA,+$('#gamma').value,STATE.seed);
+  const X=mat(DATA,CONF_X),st=standardizer(X),Z=st.apply(X),A=DATA.map(p=>p.statin_init),Y=DATA.map(p=>p.mace_1y),n=DATA.length;
+  const truth=mean(DATA.map(p=>p.p1_true-p.p0_true));
+  const naive=mean(Y.filter((_,i)=>A[i]))-mean(Y.filter((_,i)=>!A[i]));
+  const ps=fitLogit(Z,A).pred(Z).map(v=>clip(v,0.01,0.99));
+  const om=fitLogit(Z.map((z,i)=>[A[i],...z]),Y),m1=om.pred(Z.map(z=>[1,...z])),m0=om.pred(Z.map(z=>[0,...z]));
+  const gcomp=mean(m1.map((v,i)=>v-m0[i]));
+  let a=0,b=0,c=0,d=0;for(let i=0;i<n;i++){if(A[i]){a+=Y[i]/ps[i];b+=1/ps[i];}else{c+=Y[i]/(1-ps[i]);d+=1/(1-ps[i]);}}
+  const iptw=a/b-c/d;
+  const aipw=mean(Y.map((y,i)=>m1[i]-m0[i]+A[i]*(y-m1[i])/ps[i]-(1-A[i])*(y-m0[i])/(1-ps[i])));
+  // T-learner with boosting
+  const C=cols(X),E=makeEdges(C),B=binCols(C,E);
+  const sub=(arm)=>{const idx=A.map((v,i)=>v===arm?i:-1).filter(i=>i>=0);return{B:B.map(col=>Uint8Array.from(idx,i=>col[i])),y:idx.map(i=>Y[i])};};
+  const s1=sub(1),s0=sub(0),g1=fitGBM(s1.B,s1.y,{trees:80,lr:0.1,depth:2,minLeaf:20}),g0=fitGBM(s0.B,s0.y,{trees:80,lr:0.1,depth:2,minLeaf:20});
+  const q1=g1.pred(B,n),q0=g0.pred(B,n),cate=Array.from(q1,(v,i)=>v-q0[i]);
+  const tl=mean(cate);
+  kpi('#causk',[[fmt(100*mean(A))+'%','Initiated statin (statin_init)'],[fmt(100*mean(Y))+'%','MACE within 1 year (mace_1y)'],[fmt(100*truth,2),'True ATE (%-points)'],[fmt(100*aipw,2),'AIPW estimate (%-points)']]);
+  const est=[['Naive',naive],['G-computation',gcomp],['IPTW',iptw],['AIPW',aipw],['T-learner (boosting)',tl],['Truth',truth]];
+  chart('c_ate',{type:'bar',data:{labels:est.map(e=>e[0]),datasets:[{data:est.map(e=>100*e[1]),backgroundColor:est.map(e=>e[0]==='Truth'?PAL[2]:e[0]==='Naive'?PAL[3]:e[0]==='T-learner (boosting)'?PAL[1]:PAL[0])}]},
+    options:{indexAxis:'y',plugins:{legend:{display:false},tooltip:{callbacks:{label:i=>fmt(i.raw,2)+' %-points'}}},scales:{x:{title:{display:true,text:'Risk difference, %-points (negative = protective)'}}}}});
+  const bands=[['< 60',p=>p.age<60],['60–69',p=>p.age>=60&&p.age<70],['70–79',p=>p.age>=70&&p.age<80],['≥ 80',p=>p.age>=80]];
+  const est_b=bands.map(([,f])=>100*mean(cate.filter((_,i)=>f(DATA[i])))),tru_b=bands.map(([,f])=>100*mean(DATA.filter(f).map(p=>p.p1_true-p.p0_true)));
+  chart('c_cate',{type:'bar',data:{labels:bands.map(b=>b[0]),datasets:[{label:'T-learner estimate',data:est_b,backgroundColor:PAL[1]},{label:'Truth',data:tru_b,backgroundColor:PAL[2]}]},
+    options:{scales:{x:{title:{display:true,text:'age group'}},y:{title:{display:true,text:'Risk difference, %-points'}}}}});
+  const h1=hist(ps.filter((_,i)=>A[i]),20,0,1),h0=hist(ps.filter((_,i)=>!A[i]),20,0,1);
+  chart('c_ps',{type:'bar',data:{labels:h1.labels,datasets:[{label:'statin_init = 1',data:h1.c,backgroundColor:PAL[1]+'cc'},{label:'statin_init = 0',data:h0.c,backgroundColor:PAL[0]+'99'}]},
+    options:{scales:{x:{stacked:false,title:{display:true,text:'Propensity score'}},y:{title:{display:true,text:'Patients'}}}}});
+  dirty.data=true;}
+
+/* ---------- data tab ---------- */
+const DICT=[['id','Patient identifier'],['age','Age in years'],['sex','Sex (F/M)'],['egfr','Estimated glomerular filtration rate, mL/min/1.73 m²'],
+ ...ATC.map(c=>[c,`Uses ATC ${c} – ${ATC_NAME[c]} (1 = yes)`]),['n_drugs','Number of distinct drugs in use'],['prior_hosp','Hospitalised in the prior year (1 = yes)'],
+ ['pdc','Proportion of days covered, index drug (0–1)'],['adr_hosp','Adverse-drug-reaction hospitalisation within 1 year (1 = yes)'],
+ ['disc_time','Days to discontinuation or censoring'],['disc_event','Discontinued (1) or censored (0)'],['statin_init','Initiated statin (causal tab; depends on confounding slider)'],
+ ['mace_1y','Major adverse cardiovascular event within 1 year (1 = yes)'],['p0_true','True MACE risk without statin (simulation truth)'],['p1_true','True MACE risk with statin (simulation truth)'],
+ ['true_profile','Hidden medication profile (simulation truth)'],['split','Train/test allocation (70/30)']];
+const COLS=DICT.map(d=>d[0]);
+function renderData(){$('#dict').innerHTML='<table><tr><th>Variable</th><th>Description</th></tr>'+DICT.map(([v,dd])=>`<tr><td><code>${v}</code></td><td>${dd}</td></tr>`).join('')+'</table>';
+  $('#preview').innerHTML='<table><tr>'+COLS.map(c=>`<th>${c}</th>`).join('')+'</tr>'+DATA.slice(0,12).map(p=>'<tr>'+COLS.map(c=>`<td>${p[c]}</td>`).join('')+'</tr>').join('')+'</table>';}
+function downloadCSV(){const esc=v=>{const s=String(v);return /[",\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s;};
+  const txt=[COLS.join(','),...DATA.map(p=>COLS.map(c=>esc(p[c])).join(','))].join('\n');
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([txt],{type:'text/csv'}));a.download=`simulated_medication_cohort_N${DATA.length}_seed${STATE.seed}.csv`;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);}
+
+/* ---------- methods tab ---------- */
+const PKG=[
+ ['Supervised','Penalised logistic regression','glmnet','scikit-learn (LogisticRegression)','Transparent baseline; always fit it'],
+ ['Supervised','Random forest','ranger, randomForest','scikit-learn (RandomForestClassifier)','Robust default; little tuning'],
+ ['Supervised','Gradient boosting','xgboost, lightgbm','xgboost, lightgbm, catboost','Often best on tabular data; tune carefully'],
+ ['Supervised','Workflow & tuning','tidymodels, mlr3','scikit-learn pipelines','Keep preprocessing inside resampling'],
+ ['Unsupervised','k-means / k-modes','stats::kmeans, klaR::kmodes','scikit-learn (KMeans), kmodes','k-modes suits binary drug flags'],
+ ['Unsupervised','Latent class analysis','poLCA','StepMix','Model-based; gives fit indices (BIC)'],
+ ['Unsupervised','Hierarchical clustering','stats::hclust, cluster','scipy.cluster.hierarchy','Use Jaccard distance for binary data'],
+ ['Unsupervised','Association rules','arules','mlxtend','Co-prescription patterns'],
+ ['Unsupervised','Sequence analysis','TraMineR','—','Treatment trajectories over time'],
+ ['Time-to-event','Penalised Cox','glmnet (family = "cox"), survival','scikit-survival (CoxnetSurvivalAnalysis), lifelines','Baseline for survival ML'],
+ ['Time-to-event','Random survival forest','randomForestSRC, ranger','scikit-survival (RandomSurvivalForest)','No proportional-hazards assumption'],
+ ['Time-to-event','Boosted survival','xgboost (survival:cox), mboost','scikit-survival (GradientBoostingSurvivalAnalysis)',''],
+ ['Time-to-event','Neural survival','—','pycox (DeepSurv, DeepHit)','Needs large data'],
+ ['Causal','Propensity score weighting / matching','WeightIt, MatchIt, cobalt','DoWhy, causallib','Check balance and overlap'],
+ ['Causal','TMLE / AIPW','tmle, tmle3, AIPW (+ SuperLearner)','zEpid','Doubly robust; ML for nuisance models'],
+ ['Causal','Double machine learning','DoubleML','DoubleML, EconML','Cross-fitting avoids overfitting bias'],
+ ['Causal','Causal forest / meta-learners','grf','EconML, CausalML','Heterogeneous effects (CATE)'],
+ ['Explain','SHAP, partial dependence','shapviz, kernelshap, DALEX','shap','Explain models; not causal']];
+function renderMethods(){$('#reflist').innerHTML=Object.keys(REFS).map(refLi).join('');$('#pkgtab').innerHTML='<table><tr><th>Family</th><th>Method</th><th>R</th><th>Python</th><th>Note</th></tr>'+PKG.map(r=>'<tr>'+r.map((c,i)=>`<td>${i>=2&&i<=3?c.split(', ').map(x=>`<code>${x}</code>`).join(' '):c}</td>`).join('')+'</tr>').join('')+'</table>';}
+
+/* ---------- animated hero ---------- */
+function hexA(h,a){const n=parseInt(h.slice(1),16);return `rgba(${n>>16&255},${n>>8&255},${n&255},${a})`;}
+const Hero=(()=>{let cv,ctx,W=1,H=1,P=[],D=[],L=[],pulses=[];
+  function layout(){const cx=W*0.72,cy=H*0.5,rx=Math.min(W*0.22,330),ry=H*0.34;
+    D.forEach((d,i)=>{const a=i/D.length*Math.PI*2-Math.PI/2;d.hx=cx+rx*Math.cos(a);d.hy=cy+ry*Math.sin(a);d.x=d.hx;d.y=d.hy;});}
+  function resize(){const dpr=window.devicePixelRatio||1;W=cv.clientWidth;H=cv.clientHeight;cv.width=W*dpr;cv.height=H*dpr;ctx.setTransform(dpr,0,0,dpr,0,0);layout();}
+  function setData(data){const r=makeRng(STATE.seed+11);
+    D=ATC.map((c,i)=>({code:c,col:i%2?PAL[1]:PAL[0],ph:r.u()*6.283}));layout();
+    P=[];for(let i=0;i<Math.min(170,data.length);i++){const p=data[Math.floor(r.u()*data.length)];
+      P.push({x:W*0.3+r.u()*W*0.7,y:r.u()*H,vx:(r.u()-.5)*.3,vy:(r.u()-.5)*.3,adr:p.adr_hosp,drugs:ATC.map((c,j)=>p[c]?j:-1).filter(j=>j>=0)});}
+    L=[];P.forEach((p,i)=>p.drugs.forEach(j=>L.push([i,j])));pulses=[];if(REDUCE)draw(0);}
+  function draw(t){ctx.clearRect(0,0,W,H);
+    for(const p of P){if(p.drugs.length){let mx=0,my=0;for(const j of p.drugs){mx+=D[j].hx;my+=D[j].hy;}mx/=p.drugs.length;my/=p.drugs.length;p.vx+=(mx-p.x)*0.00003;p.vy+=(my-p.y)*0.00003;}
+      p.vx+=(Math.random()-.5)*0.03;p.vy+=(Math.random()-.5)*0.03;p.vx*=0.985;p.vy*=0.985;p.x+=p.vx;p.y+=p.vy;
+      if(p.x<0||p.x>W)p.vx*=-1;if(p.y<0||p.y>H)p.vy*=-1;p.x=clip(p.x,0,W);p.y=clip(p.y,0,H);}
+    D.forEach(d=>{d.x=d.hx+Math.sin(t/1700+d.ph)*7;d.y=d.hy+Math.cos(t/1900+d.ph)*7;});
+    ctx.lineWidth=0.7;
+    for(const [i,j] of L){const p=P[i],d=D[j],a=Math.max(0,0.26-Math.hypot(p.x-d.x,p.y-d.y)/2200);if(a<0.02)continue;ctx.strokeStyle=hexA(d.col,a);ctx.beginPath();ctx.moveTo(p.x,p.y);ctx.lineTo(d.x,d.y);ctx.stroke();}
+    if(!REDUCE&&L.length&&Math.random()<0.3)pulses.push({l:L[Math.floor(Math.random()*L.length)],s:0});
+    pulses=pulses.filter(q=>q.s<=1);
+    for(const q of pulses){q.s+=0.014;const p=P[q.l[0]],d=D[q.l[1]],x=p.x+(d.x-p.x)*q.s,y=p.y+(d.y-p.y)*q.s;
+      ctx.fillStyle=d.col;ctx.shadowColor=d.col;ctx.shadowBlur=10;ctx.beginPath();ctx.arc(x,y,1.8,0,6.283);ctx.fill();}
+    ctx.shadowBlur=0;
+    for(const p of P){ctx.fillStyle=p.adr?'rgba(212,179,255,.95)':'rgba(195,203,216,.6)';if(p.adr){ctx.shadowColor='#a46bff';ctx.shadowBlur=8;}
+      ctx.beginPath();ctx.arc(p.x,p.y,p.adr?2.6:1.7,0,6.283);ctx.fill();ctx.shadowBlur=0;}
+    ctx.font='600 11px ui-monospace,Menlo,Consolas,monospace';ctx.textAlign='center';
+    for(const d of D){const k=1+0.14*Math.sin(t/650+d.ph);ctx.shadowColor=d.col;ctx.shadowBlur=24;ctx.fillStyle=d.col;ctx.beginPath();ctx.arc(d.x,d.y,7*k,0,6.283);ctx.fill();
+      ctx.shadowBlur=0;ctx.strokeStyle='rgba(195,203,216,.55)';ctx.lineWidth=1;ctx.beginPath();ctx.arc(d.x,d.y,12*k,0,6.283);ctx.stroke();
+      ctx.fillStyle='#e8edf7';ctx.fillText(d.code,d.x,d.y-18);}}
+  function loop(t){if(!document.hidden)draw(t);requestAnimationFrame(loop);}
+  function init(){cv=$('#heroCanvas');ctx=cv.getContext('2d');resize();addEventListener('resize',()=>{resize();if(REDUCE)draw(0);});if(!REDUCE)requestAnimationFrame(loop);}
+  return{init,setData};})();
+
+/* ---------- references (DOIs checked against Crossref / PMC) ---------- */
+const REFS={
+ tibshirani1996:['Tibshirani R. Regression shrinkage and selection via the lasso. J R Stat Soc Series B. 1996.','10.1111/j.2517-6161.1996.tb02080.x'],
+ zou2005:['Zou H, Hastie T. Regularization and variable selection via the elastic net. J R Stat Soc Series B. 2005.','10.1111/j.1467-9868.2005.00503.x'],
+ breiman2001:['Breiman L. Random forests. Machine Learning. 2001.','10.1023/A:1010933404324'],
+ friedman2001:['Friedman JH. Greedy function approximation: a gradient boosting machine. Ann Stat. 2001.','10.1214/aos/1013203451'],
+ chen2016:['Chen T, Guestrin C. XGBoost: a scalable tree boosting system. Proc ACM SIGKDD. 2016.','10.1145/2939672.2939785'],
+ lundberg2017:['Lundberg SM, Lee SI. A unified approach to interpreting model predictions (SHAP). NeurIPS 2017; arXiv:1705.07874.',null,'https://arxiv.org/abs/1705.07874'],
+ christodoulou2019:['Christodoulou E, et al. A systematic review shows no performance benefit of machine learning over logistic regression for clinical prediction models. J Clin Epidemiol. 2019.','10.1016/j.jclinepi.2019.02.004'],
+ vancalster2019:['Van Calster B, et al. Calibration: the Achilles heel of predictive analytics. BMC Med. 2019.','10.1186/s12916-019-1466-7'],
+ riley2020:['Riley RD, et al. Calculating the sample size required for developing a clinical prediction model. BMJ. 2020.','10.1136/bmj.m441'],
+ collins2024:['Collins GS, et al. TRIPOD+AI statement: updated guidance for reporting clinical prediction models that use regression or machine learning methods. BMJ. 2024.','10.1136/bmj-2023-078378'],
+ cox1972:['Cox DR. Regression models and life-tables. J R Stat Soc Series B. 1972.','10.1111/j.2517-6161.1972.tb00899.x'],
+ simon2011:["Simon N, et al. Regularization paths for Cox's proportional hazards model via coordinate descent. J Stat Softw. 2011.",'10.18637/jss.v039.i05'],
+ ishwaran2008:['Ishwaran H, et al. Random survival forests. Ann Appl Stat. 2008.','10.1214/08-AOAS169'],
+ katzman2018:['Katzman JL, et al. DeepSurv: personalized treatment recommender system using a Cox proportional hazards deep neural network. BMC Med Res Methodol. 2018.','10.1186/s12874-018-0482-1'],
+ fine1999:['Fine JP, Gray RJ. A proportional hazards model for the subdistribution of a competing risk. J Am Stat Assoc. 1999.','10.1080/01621459.1999.10474144'],
+ hartigan1979:['Hartigan JA, Wong MA. Algorithm AS 136: a k-means clustering algorithm. Applied Statistics. 1979.','10.2307/2346830'],
+ huang1998:['Huang Z. Extensions to the k-means algorithm for clustering large data sets with categorical values. Data Min Knowl Discov. 1998.','10.1023/A:1009769707641'],
+ linzer2011:['Linzer DA, Lewis JB. poLCA: an R package for polytomous variable latent class analysis. J Stat Softw. 2011.','10.18637/jss.v042.i10'],
+ agrawal1993:['Agrawal R, et al. Mining association rules between sets of items in large databases. Proc ACM SIGMOD. 1993.','10.1145/170035.170072'],
+ gabadinho2011:['Gabadinho A, et al. Analyzing and visualizing state sequences in R with TraMineR. J Stat Softw. 2011.','10.18637/jss.v040.i04'],
+ rosenbaum1983:['Rosenbaum PR, Rubin DB. The central role of the propensity score in observational studies for causal effects. Biometrika. 1983.','10.1093/biomet/70.1.41'],
+ hernan2016:['Hernán MA, Robins JM. Using big data to emulate a target trial when a randomized trial is not available. Am J Epidemiol. 2016.','10.1093/aje/kwv254'],
+ lund2015:['Lund JL, et al. The active comparator, new user study design in pharmacoepidemiology. Curr Epidemiol Rep. 2015.','10.1007/s40471-015-0053-5'],
+ vanderlaan2006:['van der Laan MJ, Rubin D. Targeted maximum likelihood learning. Int J Biostat. 2006.','10.2202/1557-4679.1043'],
+ schuler2017:['Schuler MS, Rose S. Targeted maximum likelihood estimation for causal inference in observational studies. Am J Epidemiol. 2017.','10.1093/aje/kww165'],
+ chernozhukov2018:['Chernozhukov V, et al. Double/debiased machine learning for treatment and structural parameters. Econom J. 2018.','10.1111/ectj.12097'],
+ wager2018:['Wager S, Athey S. Estimation and inference of heterogeneous treatment effects using random forests. J Am Stat Assoc. 2018.','10.1080/01621459.2017.1319839'],
+ kunzel2019:['Künzel SR, et al. Metalearners for estimating heterogeneous treatment effects using machine learning. PNAS. 2019.','10.1073/pnas.1804597116']};
+function refLi(k){const [c,doi,url]=REFS[k];const u=url||'https://doi.org/'+doi;return `<li>${c} <a href="${u}" target="_blank" rel="noopener">${doi?'doi:'+doi:u}</a></li>`;}
+
+/* ---------- decision skeleton ---------- */
+const TREE={q:'What is the goal of the analysis?',opts:[
+ {label:'Predict an outcome for each patient',next:{q:'What type of outcome?',opts:[
+   {label:'Binary or continuous (e.g. adr_hosp)',next:{q:'How much data, and how much transparency is needed?',opts:[
+     {label:'Modest data, or transparency is key',leaf:'pen'},
+     {label:'Large data; non-linear effects or drug–drug interactions likely',leaf:'trees'}]}},
+   {label:'Time to event with censoring (e.g. disc_time)',next:{q:'Are there competing events (e.g. death)?',opts:[
+     {label:'Yes',leaf:'cr'},
+     {label:'No',next:{q:'How much data, and how much transparency is needed?',opts:[
+       {label:'Modest data, or transparency is key',leaf:'cox'},
+       {label:'Large data; non-linear effects likely',leaf:'rsf'}]}}]}}]}},
+ {label:'Find patterns or patient groups (no outcome)',next:{q:'What do the data look like?',opts:[
+   {label:'Yes/no drug use (ATC indicators)',leaf:'lca'},
+   {label:'Drugs dispensed together (itemsets)',leaf:'ar'},
+   {label:'Treatment sequences over time',leaf:'seq'},
+   {label:'Continuous features',leaf:'km'}]}},
+ {label:'Estimate the effect of a drug',next:{q:'Which effect do you need?',note:'Design comes first: emulate a target trial with a new-user, active-comparator design before choosing an estimator.',refs:['hernan2016','lund2015'],opts:[
+   {label:'Average effect in the population',next:{q:'How complex is the confounding?',opts:[
+     {label:'Few confounders, simple relations',leaf:'ps'},
+     {label:'Many confounders; flexible ML models wanted',leaf:'dr'}]}},
+   {label:'Who benefits most (heterogeneous effects)',leaf:'cate'}]}}]};
+const LEAVES={
+ pen:{t:'Penalised regression',algs:['Lasso','Ridge','Elastic net'],why:'Strong, transparent baseline. Flexible ML often adds little on tabular clinical data.',r:'glmnet',py:'scikit-learn',check:'Sample size, calibration, TRIPOD+AI reporting.',refs:['tibshirani1996','zou2005','christodoulou2019','riley2020','vancalster2019','collins2024'],tab:'supervised'},
+ trees:{t:'Tree ensembles',algs:['Random forest','Gradient boosting (XGBoost, LightGBM)'],why:'Learn non-linear effects and interactions without specifying them.',r:'ranger, xgboost, lightgbm',py:'scikit-learn, xgboost, lightgbm',check:'Benchmark against penalised regression. Explain with SHAP. Check calibration.',refs:['breiman2001','friedman2001','chen2016','lundberg2017','christodoulou2019','vancalster2019','collins2024'],tab:'supervised'},
+ cr:{t:'Competing-risks models',algs:['Fine–Gray subdistribution hazards','Cause-specific Cox','Random survival forest (competing risks)'],why:'Death or another event can prevent the event of interest.',r:'survival, cmprsk, riskRegression, randomForestSRC',py:'lifelines (Aalen–Johansen), scikit-survival',check:'Say whether you target cause-specific hazards or cumulative incidence.',refs:['fine1999','ishwaran2008'],tab:'survival'},
+ cox:{t:'Penalised Cox regression',algs:['Lasso / ridge / elastic-net Cox'],why:'Handles censoring and many predictors. Interpretable hazard ratios.',r:'survival, glmnet (family = "cox")',py:'scikit-survival, lifelines',check:'Proportional hazards; C-index and calibration at fixed time points.',refs:['cox1972','simon2011','riley2020'],tab:'survival'},
+ rsf:{t:'Survival ML',algs:['Random survival forest','Gradient-boosted Cox','DeepSurv'],why:'Relax proportional hazards and linearity.',r:'randomForestSRC, ranger, xgboost',py:'scikit-survival, pycox',check:'Compare against penalised Cox: C-index, integrated Brier score.',refs:['ishwaran2008','katzman2018','cox1972'],tab:'survival'},
+ lca:{t:'Latent class analysis / k-modes',algs:['Latent class analysis','k-modes'],why:'Made for categorical data such as yes/no drug use.',r:'poLCA, klaR',py:'StepMix, kmodes',check:'Choose the number of classes with BIC and clinical sense; check stability.',refs:['linzer2011','huang1998'],tab:'unsupervised'},
+ ar:{t:'Association rules',algs:['Apriori','Support, confidence, lift'],why:'Finds drug combinations that occur together more often than expected.',r:'arules',py:'mlxtend',check:'Many rules are spurious; filter by lift and clinical relevance.',refs:['agrawal1993'],tab:'unsupervised'},
+ seq:{t:'Sequence analysis',algs:['Optimal matching + clustering','State distribution plots'],why:'Treatment is a sequence of states (start, switch, stop).',r:'TraMineR',py:'—',check:'Results depend on state definitions, time window and substitution costs.',refs:['gabadinho2011'],tab:'unsupervised'},
+ km:{t:'k-means clustering',algs:['k-means','Hierarchical clustering'],why:'Simple and fast for continuous features.',r:'stats::kmeans, cluster',py:'scikit-learn',check:'Scale features; pick k with elbow or silhouette plus clinical sense.',refs:['hartigan1979'],tab:'unsupervised'},
+ ps:{t:'Propensity score methods',algs:['Inverse probability weighting','Matching'],why:'Balances measured confounders between treated and comparator groups.',r:'WeightIt, MatchIt, cobalt',py:'DoWhy, causallib',check:'Check covariate balance and overlap (positivity).',refs:['rosenbaum1983','hernan2016','lund2015'],tab:'causal'},
+ dr:{t:'Doubly robust causal ML',algs:['TMLE','AIPW','Double machine learning'],why:'Uses ML for nuisance models, with valid inference.',r:'tmle, AIPW, DoubleML',py:'DoubleML, EconML',check:'Cross-fitting, overlap, and a sound target-trial design.',refs:['vanderlaan2006','schuler2017','chernozhukov2018','hernan2016'],tab:'causal'},
+ cate:{t:'Heterogeneous treatment effects',algs:['Causal forest','Meta-learners (T-, S-, X-, DR-learner)'],why:'Estimates how the effect varies with patient characteristics (CATE).',r:'grf',py:'EconML, CausalML',check:'Needs large samples; validate subgroups, avoid data dredging.',refs:['wager2018','kunzel2019','hernan2016'],tab:'causal'}};
+let DPATH=[];
+function nodeAt(path){let n=TREE;for(const i of path){const o=n.opts[i];n=o.next||{leaf:o.leaf};}return n;}
+function renderDecision(){
+  let h='<div class="crumbs">';
+  DPATH.forEach((c,k)=>{const n=nodeAt(DPATH.slice(0,k));h+=`<button class="crumb" data-k="${k}"><span class="step">0${k+1}</span><span>${n.q}</span><b>${n.opts[c].label}</b></button>`;});
+  h+='</div>';
+  const cur=nodeAt(DPATH);
+  if(cur.leaf){const L=LEAVES[cur.leaf];
+    h+=`<div class="leaf"><div class="leafhead">◆ RECOMMENDATION</div><h4>${L.t}</h4><p>${L.algs.map(a=>`<span class="pill">${a}</span>`).join('')}</p>
+     <dl class="kv"><dt>Why</dt><dd>${L.why}</dd><dt>R</dt><dd>${L.r.split(', ').map(x=>`<code>${x}</code>`).join(' ')}</dd><dt>Python</dt><dd>${L.py.split(', ').map(x=>x==='—'?x:`<code>${x}</code>`).join(' ')}</dd><dt>Check</dt><dd>${L.check}</dd></dl>
+     <h3>Key papers</h3><ol class="refs">${L.refs.map(refLi).join('')}</ol>
+     <p style="margin-top:16px;display:flex;gap:10px;flex-wrap:wrap"><button data-go="${L.tab}">Try it in the dashboard →</button><button class="ghost" id="restart">Start again</button></p></div>`;}
+  else{h+=`<div class="step">STEP 0${DPATH.length+1}</div><div class="qtitle">${cur.q}</div>`;
+    if(cur.note)h+=`<p class="warn">${cur.note}</p><ol class="refs" style="margin-bottom:14px">${cur.refs.map(refLi).join('')}</ol>`;
+    h+='<div class="opts">'+cur.opts.map((o,i)=>`<button class="opt" data-i="${i}">${o.label}</button>`).join('')+'</div>';
+    if(DPATH.length)h+='<p style="margin-top:14px"><button class="ghost" id="restart">Start again</button></p>';}
+  $('#wizard').innerHTML=h;
+  $('#wizard').querySelectorAll('.crumb').forEach(b=>b.onclick=()=>{DPATH=DPATH.slice(0,+b.dataset.k);renderDecision();});
+  $('#wizard').querySelectorAll('.opt').forEach(b=>b.onclick=()=>{DPATH.push(+b.dataset.i);renderDecision();});
+  const rs=$('#restart');if(rs)rs.onclick=()=>{DPATH=[];renderDecision();};
+  const go=$('#wizard [data-go]');if(go)go.onclick=()=>show(go.dataset.go);
+  // map
+  const isPre=p=>p.length<=DPATH.length&&p.every((v,i)=>DPATH[i]===v);
+  function rec(n,path){let s=`<ul>`;n.opts.forEach((o,i)=>{const p=[...path,i],on=isPre(p),here=on&&p.length===DPATH.length;
+      s+=`<li class="${on?'onpath':''}${here?' here':''}"><button class="tnode${o.leaf?' tleaf':''}" data-p="${p.join(',')}">${o.label}${o.leaf?' — '+LEAVES[o.leaf].t:''}</button>`;
+      if(o.next)s+=`<div class="tq">${o.next.q}</div>`+rec(o.next,p);s+='</li>';});return s+'</ul>';}
+  $('#treeMap').innerHTML=`<ul class="tree"><li class="onpath${DPATH.length?'':' here'}"><div class="tq">${TREE.q}</div>${rec(TREE,[])}</li></ul>`;
+  $('#treeMap').querySelectorAll('.tnode').forEach(b=>b.onclick=()=>{DPATH=b.dataset.p.split(',').map(Number);renderDecision();});}
+
+/* ---------- wiring ---------- */
+const RUN={overview:renderOverview,supervised:renderSupervised,unsupervised:renderUnsup,survival:renderSurv,causal:renderCausal,data:renderData};
+function show(t){current=t;document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.t===t));
+  document.querySelectorAll('main section').forEach(s=>s.classList.toggle('on',s.id===t));window.scrollTo({top:0});runActive();}
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>show(b.dataset.t));
+const refit=t=>()=>{dirty[t]=true;runActive();};
+$('#regen').onclick=regen;$('#csv').onclick=downloadCSV;
+$('#fitSup').onclick=refit('supervised');$('#fitK').onclick=refit('unsupervised');$('#fitCox').onclick=refit('survival');$('#fitCausal').onclick=refit('causal');
+$('#k').oninput=e=>$('#kval').textContent=e.target.value;
+$('#gamma').oninput=e=>$('#gval').textContent=e.target.value;
+initChartDefaults();Hero.init();renderDecision();renderMethods();regen();
+</script>
+</body>
+</html>
