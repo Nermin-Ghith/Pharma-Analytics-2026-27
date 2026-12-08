@@ -13,6 +13,7 @@ Every analysis downloads its data from public sources, and the full code is in t
 | Analysis | Methods | Data |
 |---|---|---|
 | [Medication analytics](medication-analytics.qmd) | Antibiotic days of therapy, disproportionality (PRR, ROR), market share, survey-weighted prevalence | MIMIC-IV demo, FDA FAERS, NHS English Prescribing Dataset, NHANES |
+| [Machine learning for medication data](ml-dashboard/index.html) | Algorithm decision skeleton; penalised regression, gradient boosting, k-means, penalised Cox, IPTW, AIPW, T-learner | Simulated cohort, runs in the browser |
 
 ## Principles
 

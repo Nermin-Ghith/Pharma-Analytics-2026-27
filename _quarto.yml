@@ -22,6 +22,8 @@ website:
         menu:
           - href: medication-analytics.qmd
             text: "Medication analytics: RWE, drug safety, market, epidemiology"
+          - href: ml-dashboard/index.html
+            text: "Machine learning for medication data (interactive)"
     right:
       - icon: github
         href: https://github.com/Nermin-Ghith/Pharma-Analytics-2026-27
