@@ -465,6 +465,25 @@ prev |>
   kable(caption = "Most-used prescription drugs, US population")
 ```
 
+# 5. Machine learning for medication data
+
+::: {.callout-note}
+## Interactive dashboard on simulated data
+This section runs in your browser on a **simulated** patient cohort. It uses no real patient data, and no data leaves the browser.
+:::
+
+The dashboard shows the main families of machine-learning algorithms for prescription data, with live models:
+
+- **Decision skeleton**: pick an algorithm from your research question, with key papers linked.
+- **Supervised prediction**: penalised logistic regression vs gradient boosting for ADR hospitalisation.
+- **Unsupervised patterns**: co-medication clusters from ATC classes.
+- **Time-to-event**: penalised Cox model for treatment discontinuation.
+- **Causal ML**: naive, g-computation, IPTW, AIPW and T-learner estimates vs the known true effect.
+
+[Open the ML dashboard in full screen →](ml-dashboard/index.html){.btn .btn-primary target="_blank"}
+
+<iframe src="ml-dashboard/index.html" width="100%" height="760" style="border:1px solid #dee2e6;border-radius:8px;margin-top:1rem" loading="lazy" title="Machine learning for medication data: interactive dashboard"></iframe>
+
 # What this demonstrates
 
 | Capability | Section | Typical pharma use |
@@ -474,6 +493,7 @@ prev |>
 | Disproportionality analysis (PRR, ROR, Evans criteria) | 2 | Signal detection, PSUR/PBRER support |
 | API-driven market share and cost trends | 3 | Competitive intelligence, launch tracking |
 | Survey-weighted prevalence | 4 | Epidemiology and burden-of-disease estimates |
+| ML algorithm choice: prediction, clustering, survival and causal ML | 5 | Method selection, RWE study design, data-science demos |
 
 # Reproducibility
 
